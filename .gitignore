@@ -1,0 +1,16 @@
+node_modules/
+dist/
+out/
+.next/
+coverage/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.env
+.env.local
+.pacto/credentials*
+playwright-report/
+test-results/
+*.tsbuildinfo
+.DS_Store
