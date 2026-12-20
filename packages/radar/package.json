@@ -1,0 +1,21 @@
+{
+  "name": "@pacto/radar",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Symbol extraction for the Pacto radar: tree-sitter (WASM) parsing of TS/JS into symbols, signature hashes and imports.",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pacto/protocol": "workspace:*",
+    "tree-sitter-javascript": "0.25.0",
+    "tree-sitter-typescript": "0.23.2",
+    "web-tree-sitter": "0.27.3"
+  }
+}
