@@ -1,0 +1,6 @@
+pnpm-lock.yaml
+**/drizzle/meta/
+**/out/
+**/.next/
+**/dist/
+bench/results/
