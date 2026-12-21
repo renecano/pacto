@@ -1,0 +1,51 @@
+name: Deploy
+
+# Deploys the server (API + WebSocket + dashboard) to Fly.io after CI passes on main.
+# Needs the repository secret FLY_API_TOKEN (`fly tokens create deploy`).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Check credentials
+        id: creds
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then
+            echo "FLY_API_TOKEN is not set: skipping deploy." >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: superfly/flyctl-actions/setup-flyctl@1.5
+        if: steps.creds.outputs.ready == 'true'
+      - name: Deploy
+        if: steps.creds.outputs.ready == 'true'
+        run: flyctl deploy --remote-only --wait-timeout 300
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      - name: Smoke test
+        if: steps.creds.outputs.ready == 'true'
+        run: |
+          app=$(grep -E '^app\s*=' fly.toml | sed -E 's/.*"(.*)".*/\1/')
+          curl -fsS "https://${app}.fly.dev/api/health" | tee -a "$GITHUB_STEP_SUMMARY"

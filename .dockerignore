@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/out
+**/.next
+**/coverage
+**/*.db
+**/*.db-*
+.git
+.github
+bench/results
+examples
+**/test-results
+**/playwright-report
