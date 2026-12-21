@@ -185,5 +185,6 @@ export async function declarationsOf(source: string): Promise<ContractDeclaratio
   const f = (await radar()).extract(source, 'typescript');
   return f.symbols
     .filter((s) => !s.name.includes('.'))
-    .map((s) => ({ name: s.name, kind: s.kind, signatureHash: s.signatureHash }));
+    .map((s) => ({ name: s.name, kind: s.kind, signatureHash: s.signatureHash }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }

@@ -51,7 +51,8 @@ export async function analyzeContract(
       const declarations = file.symbols
         .filter((s) => !s.name.includes('.'))
         .map((s) => ({ name: s.name, kind: s.kind, signatureHash: s.signatureHash }))
-        .sort((a, b) => a.name.localeCompare(b.name));
+        // Code-unit order: stable everywhere, unlike locale collation.
+        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
       if (declarations.length === 0) {
         throw badRequest(
           'typescript contract declares nothing: add the interfaces, types, functions or classes both sides agree on',

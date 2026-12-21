@@ -796,12 +796,10 @@ describe('fingerprints', () => {
     const s = base();
     const shuffled = {
       ...s,
-      workingSets: [...s.workingSets]
-        .reverse()
-        .map((w) => ({
-          ...w,
-          files: [...w.files].reverse().map((f) => ({ ...f, symbols: [...f.symbols].reverse() })),
-        })),
+      workingSets: [...s.workingSets].reverse().map((w) => ({
+        ...w,
+        files: [...w.files].reverse().map((f) => ({ ...f, symbols: [...f.symbols].reverse() })),
+      })),
     };
     expect(crossCheck(shuffled).map((x) => x.fingerprint)).toEqual(a);
     expect(new Set(a).size).toBe(a.length);

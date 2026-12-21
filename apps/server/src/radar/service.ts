@@ -18,10 +18,8 @@ import { findAgent } from '../services/lookup.js';
 import { insertMessage } from '../services/tasks.js';
 import { checkEditVerdict } from './check-edit.js';
 import { reconcileAlerts } from './reconcile.js';
-import { clip } from './shared.js';
+import { byCode, clip } from './shared.js';
 import { LIMITS } from '@pacto/protocol';
-
-const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Canonical order, so identical working copies compare equal whatever the daemon's order. */
 function normalizeFiles(files: readonly FileChange[]): FileChange[] {
@@ -46,14 +44,14 @@ function normalizeFiles(files: readonly FileChange[]): FileChange[] {
           signatureHash: x.signatureHash,
           previousSignatureHash: x.previousSignatureHash,
         }))
-        .sort((a, b) => byString(a.name, b.name)),
+        .sort((a, b) => byCode(a.name, b.name)),
       imports: [...f.imports]
-        .map((i) => ({ from: i.from, names: [...i.names].sort(byString) }))
+        .map((i) => ({ from: i.from, names: [...i.names].sort(byCode) }))
         .sort((a, b) =>
-          byString(`${a.from}\0${a.names.join(',')}`, `${b.from}\0${b.names.join(',')}`),
+          byCode(`${a.from}\0${a.names.join(',')}`, `${b.from}\0${b.names.join(',')}`),
         ),
     }))
-    .sort((a, b) => byString(a.path, b.path));
+    .sort((a, b) => byCode(a.path, b.path));
 }
 
 /**

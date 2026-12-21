@@ -17,6 +17,7 @@ import {
 import { importResolvesTo, isRelativeSpecifier } from './resolve.js';
 import {
   ContractScope,
+  byCode,
   clip,
   clipDetail,
   clipTitle,
@@ -90,8 +91,8 @@ class Findings {
   }
 
   *members() {
-    for (const [memberId, f] of [...this.byMember].sort(([a], [b]) => a.localeCompare(b))) {
-      const items = [...f.items].sort(([a], [b]) => a.localeCompare(b));
+    for (const [memberId, f] of [...this.byMember].sort(([a], [b]) => byCode(a, b))) {
+      const items = [...f.items].sort(([a], [b]) => byCode(a, b));
       const symbols = uniq(items.flatMap(([, list]) => list.map((s) => s.name))).sort();
       yield {
         memberId,
@@ -126,7 +127,7 @@ export function crossCheck(state: RadarState): DesiredAlert[] {
     ...dependencyBreaks(entries, name),
     ...taskDependencies(state, name),
   ];
-  return out.sort((a, b) => a.fingerprint.localeCompare(b.fingerprint));
+  return out.sort((a, b) => byCode(a.fingerprint, b.fingerprint));
 }
 
 type NameOf = (memberId: string) => string;
@@ -232,7 +233,7 @@ function symbolCollisions(entries: Entry[], name: NameOf): DesiredAlert[] {
     }
   }
   const out: DesiredAlert[] = [];
-  for (const [path, bySym] of [...index].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [path, bySym] of [...index].sort(([a], [b]) => byCode(a, b))) {
     const shared = [...bySym].filter(([, byMember]) => byMember.size >= 2);
     if (shared.length === 0) continue;
     const symbols = shared.map(([s]) => s).sort();
@@ -425,7 +426,7 @@ function dependencyBreaks(entries: Entry[], name: NameOf): DesiredAlert[] {
       }
     }
 
-    for (const [importer, g] of [...byImporter].sort(([a], [b]) => a.localeCompare(b))) {
+    for (const [importer, g] of [...byImporter].sort(([a], [b]) => byCode(a, b))) {
       const symbols = sorted(g.used.keys());
       const importers = sorted(g.files);
       const path = changer.file.path;
@@ -488,7 +489,7 @@ function taskDependencies(state: RadarState, name: NameOf): DesiredAlert[] {
     const pending = task.dependsOn
       .map((id) => byId.get(id))
       .filter((d): d is Task => d !== undefined && d.status !== 'done')
-      .sort((a, b) => a.id.localeCompare(b.id));
+      .sort((a, b) => byCode(a.id, b.id));
     if (pending.length === 0) continue;
     const owner =
       task.assigneeMemberId ?? (task.createdBy.kind === 'system' ? null : task.createdBy.memberId);

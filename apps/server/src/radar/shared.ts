@@ -30,6 +30,11 @@ export function sorted(xs: Iterable<string>): string[] {
   return [...xs].sort();
 }
 
+/** Code-unit order, like `sorted`: the same on every machine, unlike `localeCompare`. */
+export function byCode(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** Spanish list: "a", "a y b", "a, b y c", "a, b, c y 2 más". */
 export function listEs(items: readonly string[], max = 3): string {
   if (items.length === 0) return '';

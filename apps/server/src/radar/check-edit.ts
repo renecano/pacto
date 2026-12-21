@@ -9,7 +9,7 @@ import {
   type Member,
   type WorkingSet,
 } from '@pacto/protocol';
-import { ContractScope, leafChanges, listEs, uniq } from './shared.js';
+import { ContractScope, byCode, leafChanges, listEs, uniq } from './shared.js';
 
 export interface CheckEditState {
   claims: readonly Claim[];
@@ -157,7 +157,7 @@ export function checkEditVerdict(
       }
     }
   }
-  for (const [other, set] of [...byMember].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [other, set] of [...byMember].sort(([a], [b]) => byCode(a, b))) {
     const symbols = [...set].sort();
     reasons.push({
       kind: 'collision',
