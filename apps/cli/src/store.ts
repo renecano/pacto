@@ -243,6 +243,8 @@ export const SessionRecord = z.object({
   server: z.string(),
   roomId: z.string(),
   agentId: z.string(),
+  /** The human member the agent acts for. */
+  memberId: z.string(),
   agentToken: z.string(),
   label: z.string(),
   tool: AgentTool,

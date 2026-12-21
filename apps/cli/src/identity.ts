@@ -88,6 +88,7 @@ export async function registerAgent(
     server: project.server,
     roomId: project.config.roomId,
     agentId: agent.id,
+    memberId: agent.memberId,
     agentToken,
     label: agent.label,
     tool: agent.tool,

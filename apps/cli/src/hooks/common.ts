@@ -40,7 +40,7 @@ export interface AgentHandle {
 
 /** This Claude Code session's agent, registering it on first sight. */
 export async function agentFor(
-  deps: HookDeps,
+  deps: Pick<HookDeps, 'timeoutMs' | 'env'>,
   project: ProjectContext,
   sessionId: string,
 ): Promise<AgentHandle> {
@@ -64,7 +64,7 @@ export async function agentFor(
  * token (database reset, agent removed), register a new agent once and retry.
  */
 export async function withAgentRetry<T>(
-  deps: HookDeps,
+  deps: Pick<HookDeps, 'timeoutMs' | 'env'>,
   handle: AgentHandle,
   fn: (client: PactoClient, session: SessionRecord) => Promise<T>,
 ): Promise<T> {
