@@ -19,20 +19,30 @@ export async function getTask(db: DbOrTx, roomId: string, id: string): Promise<T
   return t;
 }
 
-export async function getAgent(db: DbOrTx, roomId: string, id: string): Promise<Agent> {
+export async function findAgent(db: DbOrTx, roomId: string, id: string): Promise<Agent | null> {
   const [row] = await db
     .select()
     .from(agents)
     .where(and(eq(agents.roomId, roomId), eq(agents.id, id)));
-  if (!row) throw notFound(`agent ${id}`);
-  return toAgent(row);
+  return row ? toAgent(row) : null;
 }
 
-export async function getMember(db: DbOrTx, roomId: string, id: string): Promise<Member> {
+export async function getAgent(db: DbOrTx, roomId: string, id: string): Promise<Agent> {
+  const a = await findAgent(db, roomId, id);
+  if (!a) throw notFound(`agent ${id}`);
+  return a;
+}
+
+export async function findMember(db: DbOrTx, roomId: string, id: string): Promise<Member | null> {
   const [row] = await db
     .select()
     .from(members)
     .where(and(eq(members.roomId, roomId), eq(members.id, id)));
-  if (!row) throw notFound(`member ${id}`);
-  return toMember(row);
+  return row ? toMember(row) : null;
+}
+
+export async function getMember(db: DbOrTx, roomId: string, id: string): Promise<Member> {
+  const m = await findMember(db, roomId, id);
+  if (!m) throw notFound(`member ${id}`);
+  return m;
 }

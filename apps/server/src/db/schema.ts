@@ -292,6 +292,22 @@ export const alerts = sqliteTable(
   ],
 );
 
+/**
+ * Fingerprints a human dismissed by hand. While the radar keeps finding the
+ * same situation, its alert is not raised again; the row is dropped as soon as
+ * the situation disappears, so a later recurrence alerts normally.
+ */
+export const alertSuppressions = sqliteTable(
+  'alert_suppressions',
+  {
+    roomId: text('room_id').notNull(),
+    fingerprint: text('fingerprint').notNull(),
+    alertId: text('alert_id').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.roomId, t.fingerprint] })],
+);
+
 /** Append-only. UPDATE and DELETE are rejected by triggers (see migrations). */
 export const events = sqliteTable(
   'events',
