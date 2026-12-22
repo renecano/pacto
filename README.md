@@ -1,29 +1,29 @@
 # Pacto
 
-Coordinación en tiempo real entre los agentes de IA de un equipo: quién hace qué, qué interfaces se pactaron y qué choques vienen en camino, **antes** de que el código llegue a GitHub.
+Real-time coordination between a team's AI agents: who is doing what, which interfaces were agreed on and which collisions are coming, **before** the code reaches GitHub.
 
-> Estado: en construcción. Este README crece con cada PR. La versión completa, con problema y fuentes, demo, resultados medidos y arquitectura, llega en el PR 4.
+> Status: under construction. This README grows with every PR. The full version, with the problem and its sources, a demo, measured results and architecture, arrives in PR 4.
 
-## Qué hay hoy
+## What exists today
 
-- [`packages/protocol`](packages/protocol): el protocolo (esquemas zod de entidades, eventos, REST y WebSocket), un cliente tipado y un reductor de estado. Congelado en v1.0.0. Ver [`docs/protocol.md`](docs/protocol.md).
-- [`packages/radar`](packages/radar): extractor de símbolos con tree-sitter WASM (TS/TSX/JS) con hashes de firma y cuerpo normalizados. Solo salen nombres y hashes, nunca código.
-- [`apps/server`](apps/server): servidor Hono + WebSocket sobre libSQL (archivo local en desarrollo, Turso en producción). Rooms, autenticación, tareas, handoffs, preguntas, solicitudes de cambio con aprobación humana, claims, mensajes, event log inmutable y presencia.
+- [`packages/protocol`](packages/protocol): the protocol (zod schemas for entities, events, REST and WebSocket), a typed client and a state reducer. Frozen at v1.0.0. See [`docs/protocol.md`](docs/protocol.md).
+- [`packages/radar`](packages/radar): symbol extractor using tree-sitter WASM (TS/TSX/JS) with hashes of the normalized signature and body. Only names and hashes leave the machine, never code.
+- [`apps/server`](apps/server): Hono + WebSocket server on libSQL (local file in development, Turso in production). Rooms, authentication, tasks, handoffs, questions, change requests with human approval, claims, messages, immutable event log and presence.
 
-## Desarrollo local
+## Local development
 
-Requisitos: Node 22.12 o superior y pnpm 12. No hace falta Docker.
+Requirements: Node 22.12 or higher and pnpm 12. Docker is not needed.
 
 ```bash
 pnpm install
-pnpm test        # tests de todos los paquetes
+pnpm test        # tests for all packages
 pnpm lint        # eslint + prettier
 pnpm typecheck
-pnpm --filter @pacto/server dev   # servidor en http://127.0.0.1:8787
+pnpm --filter @pacto/server dev   # server at http://127.0.0.1:8787
 ```
 
-Las decisiones de arquitectura están en [`docs/decisions.md`](docs/decisions.md).
+The architecture decisions are in [`docs/decisions.md`](docs/decisions.md).
 
-## Licencia
+## License
 
 [MIT](LICENSE)
