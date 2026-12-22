@@ -40,3 +40,5 @@ jobs:
         run: pnpm test
       - name: Build
         run: pnpm build
+      - name: Smoke test the server bundle
+        run: pnpm --filter @pacto/server smoke
