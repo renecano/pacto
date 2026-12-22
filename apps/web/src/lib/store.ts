@@ -206,7 +206,9 @@ export function createRoomStore(options: RoomStoreOptions): RoomStore {
     s.onopen = null;
     s.onmessage = null;
     s.onclose = null;
-    s.onerror = null;
+    // Keep a no-op error handler: closing a socket that is still connecting may
+    // still report an error, which must not surface as an uncaught exception.
+    s.onerror = () => {};
     try {
       s.close(code, reason);
     } catch {

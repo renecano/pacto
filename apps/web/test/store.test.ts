@@ -348,3 +348,20 @@ describe('room store: reconnection', () => {
     expect(h.sockets).toHaveLength(1);
   });
 });
+
+describe('room store: lifecycle', () => {
+  it('can be restarted after stop (React StrictMode) and resumes from its seq', async () => {
+    const h = harness(snapshot());
+    const s1 = await connect(h);
+    s1.frame({ type: 'event', event: taskEvent(1) });
+    h.store.stop();
+    h.store.start();
+    await flush();
+    const s2 = h.sockets[h.sockets.length - 1]!;
+    expect(s2).not.toBe(s1);
+    s2.open();
+    expect(s2.sent[0]).toEqual({ type: 'auth', token: TOKEN, lastSeq: 1 });
+    s2.frame(ready(h.server.snapshot, 1));
+    expect(h.store.getState().status).toBe('live');
+  });
+});

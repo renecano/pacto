@@ -6,9 +6,9 @@
   "description": "Pacto dashboard: real-time view of a room (agents, tasks, contracts, radar alerts, approvals, messages).",
   "license": "MIT",
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --webpack",
     "mock": "tsx mock/main.ts",
-    "build": "next build && vitest run --config vitest.export.config.ts",
+    "build": "next build --webpack && vitest run --config vitest.export.config.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
     "@types/react": "^19.3.4",
