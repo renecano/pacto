@@ -1,0 +1,500 @@
+/**
+ * Harness for the end-to-end flows. Everything here drives the BUILT
+ * artifacts as a user gets them: the server bundle (`apps/server/dist`), the
+ * dashboard export (`apps/web/out`) and the CLI packed with `pnpm pack` and
+ * installed from the tarball with npm into a clean folder. Hooks are run with
+ * the exact command `pacto init` wrote into `.claude/settings.json`, through a
+ * shell, the way Claude Code runs them; the MCP server is launched with the
+ * exact command from `.mcp.json`.
+ */
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { PactoClient } from '@pacto/protocol';
+
+export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+const SERVER_MAIN = join(ROOT, 'apps', 'server', 'dist', 'main.js');
+const WEB_OUT = join(ROOT, 'apps', 'web', 'out');
+
+const children = new Set<ChildProcess>();
+
+export function tempDir(prefix: string): string {
+  return mkdtempSync(join(tmpdir(), prefix));
+}
+
+export function rmrf(dir: string): void {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch {
+    // Windows may hold files of a process that just exited; the OS cleans temp.
+  }
+}
+
+/** Forward slashes work in cmd.exe, PowerShell, Git Bash and POSIX shells. */
+export function slash(p: string): string {
+  return p.replace(/\\/g, '/');
+}
+
+/** Environment for child processes: the user's PATH, never their Pacto home. */
+export function childEnv(extra: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const [k, v] of Object.entries(process.env)) {
+    if (/^(PACTO_|CLAUDE_)/i.test(k)) continue;
+    env[k] = v;
+  }
+  return { ...env, NO_COLOR: '1', ...extra };
+}
+
+/**
+ * Set to run the flows against a server that is already running (the Docker
+ * image in CI) instead of the local bundle. PACTO_E2E_DB_FILE then points at
+ * its database file (a mounted volume) for the privacy check.
+ */
+const EXTERNAL_URL = process.env.PACTO_E2E_SERVER_URL?.replace(/\/+$/, '') || null;
+
+export function assertBuilt(): void {
+  const required = EXTERNAL_URL ? [] : [SERVER_MAIN, join(WEB_OUT, 'index.html')];
+  const missing = required.filter((p) => !existsSync(p));
+  if (missing.length > 0) {
+    throw new Error(`Build first (pnpm build). Missing: ${missing.join(', ')}`);
+  }
+}
+
+function sh(command: string, cwd: string): string {
+  const r = spawnSync(command, { cwd, shell: true, encoding: 'utf8', env: childEnv({}) });
+  if (r.status !== 0) {
+    throw new Error(`\`${command}\` failed (${r.status}):\n${r.stdout}\n${r.stderr}`);
+  }
+  return r.stdout;
+}
+
+// ---------------------------------------------------------------- CLI package
+
+export interface InstalledCli {
+  /** Absolute path of the installed bin entry. */
+  bin: string;
+  /** Base command for `pacto init --command`. */
+  command: string;
+  tarball: string;
+}
+
+/** `pnpm pack` the CLI, then `npm install` the tarball into a clean folder. */
+export function installCliFromTarball(dir: string): InstalledCli {
+  const packDir = join(dir, 'pack');
+  mkdirSync(packDir, { recursive: true });
+  sh(`pnpm --filter pacto-agents pack --pack-destination "${slash(packDir)}"`, ROOT);
+  const tgz = readdirSync(packDir).find((f) => f.endsWith('.tgz'));
+  if (!tgz) throw new Error('pnpm pack produced no tarball');
+  const tarball = join(packDir, tgz);
+  const prefix = join(dir, 'install');
+  mkdirSync(prefix, { recursive: true });
+  writeFileSync(join(prefix, 'package.json'), '{ "private": true }\n');
+  sh(`npm install --no-audit --no-fund --omit=dev "${slash(tarball)}"`, prefix);
+  const pkg = JSON.parse(
+    readFileSync(join(prefix, 'node_modules', 'pacto-agents', 'package.json'), 'utf8'),
+  ) as { bin: Record<string, string> };
+  const bin = join(prefix, 'node_modules', 'pacto-agents', pkg.bin.pacto!);
+  return { bin, command: `node "${slash(bin)}"`, tarball };
+}
+
+export interface CliResult {
+  code: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+export function runCli(cli: InstalledCli, args: string[], cwd: string, home: string): CliResult {
+  const r = spawnSync(process.execPath, [cli.bin, ...args], {
+    cwd,
+    encoding: 'utf8',
+    env: childEnv({ PACTO_HOME: home }),
+    timeout: 60_000,
+  });
+  return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+// ---------------------------------------------------------------- server
+
+export async function freePort(): Promise<number> {
+  return new Promise((res, rej) => {
+    const srv = createServer();
+    srv.once('error', rej);
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      srv.close(() =>
+        typeof addr === 'object' && addr ? res(addr.port) : rej(new Error('no port')),
+      );
+    });
+  });
+}
+
+export interface RunningServer {
+  url: string;
+  /** The libSQL file, when the test can read it. */
+  dbFile: string | null;
+  log: string[];
+  stop(): Promise<void>;
+}
+
+export async function startBuiltServer(dir: string): Promise<RunningServer> {
+  if (EXTERNAL_URL) {
+    const res = await fetch(`${EXTERNAL_URL}/api/health`);
+    if (!res.ok) throw new Error(`external server not healthy: ${res.status}`);
+    return {
+      url: EXTERNAL_URL,
+      dbFile: process.env.PACTO_E2E_DB_FILE || null,
+      log: [],
+      stop: async () => {},
+    };
+  }
+  const port = await freePort();
+  const dbFile = join(dir, 'pacto-e2e.db');
+  const log: string[] = [];
+  const child = spawn(process.execPath, [SERVER_MAIN], {
+    cwd: dir,
+    env: childEnv({
+      PORT: String(port),
+      HOST: '127.0.0.1',
+      DATABASE_URL: pathToFileURL(dbFile).href,
+      PACTO_STATIC_DIR: WEB_OUT,
+    }),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  children.add(child);
+  collect(child, log);
+  const url = `http://127.0.0.1:${port}`;
+  await waitFor(async () => {
+    if (child.exitCode !== null) throw new Error(`server exited:\n${log.join('\n')}`);
+    try {
+      return (await fetch(`${url}/api/health`)).ok;
+    } catch {
+      return false;
+    }
+  }, 30_000);
+  return { url, dbFile, log, stop: () => stopChild(child) };
+}
+
+// ---------------------------------------------------------------- processes
+
+function collect(child: ChildProcess, into: string[]): void {
+  for (const stream of [child.stdout, child.stderr]) {
+    let buf = '';
+    stream?.setEncoding('utf8');
+    stream?.on('data', (chunk: string) => {
+      buf += chunk;
+      const lines = buf.split(/\r?\n/);
+      buf = lines.pop() ?? '';
+      into.push(...lines);
+    });
+  }
+}
+
+export async function stopChild(child: ChildProcess): Promise<void> {
+  children.delete(child);
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const exited = new Promise<void>((r) => child.once('exit', () => r()));
+  child.kill('SIGTERM');
+  const timer = setTimeout(() => child.kill('SIGKILL'), 5_000);
+  await exited;
+  clearTimeout(timer);
+}
+
+export async function stopAll(): Promise<void> {
+  await Promise.all([...children].map(stopChild));
+}
+
+export interface RunningDaemon {
+  lines: string[];
+  stop(): Promise<void>;
+}
+
+export function startDaemon(cli: InstalledCli, repo: string, home: string): RunningDaemon {
+  const lines: string[] = [];
+  const child = spawn(process.execPath, [cli.bin, 'daemon', '--debounce', '100'], {
+    cwd: repo,
+    env: childEnv({ PACTO_HOME: home }),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  children.add(child);
+  collect(child, lines);
+  return { lines, stop: () => stopChild(child) };
+}
+
+// ---------------------------------------------------------------- Claude Code
+
+interface HookEntry {
+  matcher?: string;
+  hooks: { type: string; command: string; timeout?: number }[];
+}
+
+/** The command `pacto init` registered for this event (and tool, if any). */
+export function hookCommand(repo: string, event: string, toolName?: string): string {
+  const settings = JSON.parse(readFileSync(join(repo, '.claude', 'settings.json'), 'utf8')) as {
+    hooks: Record<string, HookEntry[]>;
+  };
+  const entries = settings.hooks[event] ?? [];
+  const entry = entries.find(
+    (e) => !e.matcher || !toolName || new RegExp(`^(?:${e.matcher})$`).test(toolName),
+  );
+  const cmd = entry?.hooks.find((h) => h.type === 'command' && /\bhook\b/.test(h.command));
+  if (!cmd) throw new Error(`no Pacto hook for ${event}${toolName ? `/${toolName}` : ''}`);
+  return cmd.command;
+}
+
+export interface HookRun {
+  code: number | null;
+  output: Record<string, unknown> | null;
+  ms: number;
+}
+
+/** Run a hook exactly like Claude Code: the configured command, JSON on stdin. */
+export async function runHook(
+  repo: string,
+  home: string,
+  payload: Record<string, unknown> & { hook_event_name: string; tool_name?: string },
+): Promise<HookRun> {
+  const command = hookCommand(repo, payload.hook_event_name, payload.tool_name);
+  const started = Date.now();
+  const child = spawn(command, {
+    cwd: repo,
+    shell: true,
+    env: childEnv({ PACTO_HOME: home, CLAUDE_PROJECT_DIR: repo }),
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  let stdout = '';
+  child.stdout.setEncoding('utf8').on('data', (c: string) => (stdout += c));
+  child.stderr.resume();
+  child.stdin.end(JSON.stringify(payload));
+  const code = await new Promise<number | null>((r) => child.once('exit', (c) => r(c)));
+  const ms = Date.now() - started;
+  const text = stdout.trim();
+  return { code, output: text ? (JSON.parse(text) as Record<string, unknown>) : null, ms };
+}
+
+export function hookContext(run: HookRun): string {
+  const h = run.output?.hookSpecificOutput as { additionalContext?: string } | undefined;
+  return h?.additionalContext ?? '';
+}
+
+export function hookDecision(run: HookRun): { decision?: string; reason?: string } {
+  const h = run.output?.hookSpecificOutput as
+    { permissionDecision?: string; permissionDecisionReason?: string } | undefined;
+  return { decision: h?.permissionDecision, reason: h?.permissionDecisionReason };
+}
+
+/** A Claude Code session: its id, hook payloads and an MCP client. */
+export class AgentSession {
+  readonly sessionId: string;
+  private mcp: Client | null = null;
+
+  constructor(
+    readonly repo: string,
+    readonly home: string,
+    n: number,
+  ) {
+    this.sessionId = `0b5e55e0-e2e0-4c00-8000-${String(n).padStart(12, '0')}`;
+  }
+
+  private base(event: string): Record<string, unknown> & { hook_event_name: string } {
+    return {
+      session_id: this.sessionId,
+      transcript_path: join(this.home, `${this.sessionId}.jsonl`),
+      cwd: this.repo,
+      permission_mode: 'default',
+      hook_event_name: event,
+    };
+  }
+
+  start() {
+    return runHook(this.repo, this.home, {
+      ...this.base('SessionStart'),
+      source: 'startup',
+      model: 'claude-opus-5-5',
+    });
+  }
+
+  prompt(prompt: string) {
+    return runHook(this.repo, this.home, { ...this.base('UserPromptSubmit'), prompt });
+  }
+
+  preEdit(rel: string, oldString: string, newString: string) {
+    return runHook(this.repo, this.home, {
+      ...this.base('PreToolUse'),
+      tool_name: 'Edit',
+      tool_input: {
+        file_path: join(this.repo, ...rel.split('/')),
+        old_string: oldString,
+        new_string: newString,
+        replace_all: false,
+      },
+      tool_use_id: `toolu_e2e_${Date.now()}`,
+    });
+  }
+
+  postEdit(rel: string, oldString: string, newString: string) {
+    return runHook(this.repo, this.home, {
+      ...this.base('PostToolUse'),
+      tool_name: 'Edit',
+      tool_input: {
+        file_path: join(this.repo, ...rel.split('/')),
+        old_string: oldString,
+        new_string: newString,
+        replace_all: false,
+      },
+      tool_response: { filePath: join(this.repo, ...rel.split('/')), success: true },
+      tool_use_id: `toolu_e2e_${Date.now()}`,
+    });
+  }
+
+  stopHook() {
+    return runHook(this.repo, this.home, {
+      ...this.base('Stop'),
+      stop_hook_active: false,
+      last_assistant_message: 'Listo.',
+    });
+  }
+
+  /**
+   * Call a Pacto MCP tool the way Claude Code does: PreToolUse runs first and
+   * its `updatedInput` (which adds this session's id) is what reaches the tool.
+   */
+  async tool(
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<{ text: string; isError: boolean }> {
+    const pre = await runHook(this.repo, this.home, {
+      ...this.base('PreToolUse'),
+      tool_name: `mcp__pacto__${name}`,
+      tool_input: args,
+      tool_use_id: `toolu_e2e_${Date.now()}`,
+    });
+    const updated = (pre.output?.hookSpecificOutput as { updatedInput?: Record<string, unknown> })
+      ?.updatedInput;
+    const client = await this.client();
+    const res = (await client.callTool({ name, arguments: updated ?? args })) as {
+      content: { type: string; text?: string }[];
+      isError?: boolean;
+    };
+    return {
+      text: res.content.map((c) => c.text ?? '').join('\n'),
+      isError: res.isError === true,
+    };
+  }
+
+  private async client(): Promise<Client> {
+    if (this.mcp) return this.mcp;
+    const mcpJson = JSON.parse(readFileSync(join(this.repo, '.mcp.json'), 'utf8')) as {
+      mcpServers: Record<string, { command: string; args?: string[] }>;
+    };
+    const entry = mcpJson.mcpServers.pacto;
+    if (!entry) throw new Error('.mcp.json has no pacto server');
+    const transport = new StdioClientTransport({
+      command: entry.command,
+      args: entry.args ?? [],
+      cwd: this.repo,
+      env: childEnv({ PACTO_HOME: this.home, CLAUDE_PROJECT_DIR: this.repo }) as Record<
+        string,
+        string
+      >,
+      stderr: 'ignore',
+    });
+    const client = new Client({ name: 'claude-code-e2e', version: '0.0.0' });
+    await client.connect(transport);
+    this.mcp = client;
+    return client;
+  }
+
+  async toolNames(): Promise<string[]> {
+    const client = await this.client();
+    return (await client.listTools()).tools.map((t) => t.name).sort();
+  }
+
+  /** API client with this session's agent token, as stored by the CLI. */
+  async agentApi(baseUrl: string): Promise<PactoClient> {
+    const sessionsDir = join(this.home, 'sessions');
+    const files = readdirSync(sessionsDir, { recursive: true }) as string[];
+    for (const f of files) {
+      if (!f.endsWith('.json')) continue;
+      const rec = JSON.parse(readFileSync(join(sessionsDir, f), 'utf8')) as {
+        sessionKey?: string;
+        toolSessionId?: string | null;
+        agentToken?: string;
+      };
+      if (
+        (rec.toolSessionId === this.sessionId || rec.sessionKey?.includes(this.sessionId)) &&
+        rec.agentToken
+      ) {
+        return new PactoClient({ baseUrl, token: rec.agentToken });
+      }
+    }
+    throw new Error(`no stored agent session for ${this.sessionId}`);
+  }
+
+  async close(): Promise<void> {
+    await this.mcp?.close();
+    this.mcp = null;
+  }
+}
+
+// ---------------------------------------------------------------- git
+
+export function git(cwd: string, ...args: string[]): string {
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed:\n${r.stderr}`);
+  return r.stdout;
+}
+
+export function gitIdentity(repo: string, name: string): void {
+  git(repo, 'config', 'user.name', name);
+  git(repo, 'config', 'user.email', `${name.toLowerCase()}@example.test`);
+  git(repo, 'config', 'core.autocrlf', 'false');
+  git(repo, 'config', 'commit.gpgsign', 'false');
+}
+
+export function writeFile(repo: string, rel: string, content: string): void {
+  const p = join(repo, ...rel.split('/'));
+  mkdirSync(dirname(p), { recursive: true });
+  writeFileSync(p, content);
+}
+
+export function readFile(repo: string, rel: string): string {
+  return readFileSync(join(repo, ...rel.split('/')), 'utf8');
+}
+
+// ---------------------------------------------------------------- misc
+
+export async function waitFor<T>(
+  check: () => T | undefined | null | false | Promise<T | undefined | null | false>,
+  timeoutMs = 15_000,
+  stepMs = 100,
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  let last: unknown = null;
+  for (;;) {
+    try {
+      const v = await check();
+      if (v) return v;
+    } catch (err) {
+      last = err;
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`timed out waiting for condition${last ? `: ${String(last)}` : ''}`);
+    }
+    await new Promise((r) => setTimeout(r, stepMs));
+  }
+}
+
+export function memberCredential(home: string): { memberId: string; token: string } {
+  const file = JSON.parse(readFileSync(join(home, 'credentials.json'), 'utf8')) as {
+    members: Record<string, { memberId: string; token: string }>;
+  };
+  const cred = Object.values(file.members)[0];
+  if (!cred) throw new Error(`no member credential in ${home}`);
+  return cred;
+}

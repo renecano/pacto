@@ -1,0 +1,15 @@
+{
+  "name": "@pacto/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "description": "End-to-end flows over the built artifacts: the server bundle, the dashboard export and the CLI exactly as npm installs it.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "e2e": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@pacto/protocol": "workspace:*"
+  }
+}
