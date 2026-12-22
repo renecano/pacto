@@ -1,0 +1,13 @@
+{
+  "session_id": "${SESSION}",
+  "transcript_path": "/home/ana/.claude/projects/-home-ana-app/${SESSION}.jsonl",
+  "cwd": "${REPO_WIN}",
+  "permission_mode": "default",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "${REPO_WIN}\\src\\api\\users.ts",
+    "content": "export function getUser(id: number): Promise<User> {\n  return db.users.find(id);\n}\n"
+  },
+  "tool_use_id": "toolu_01WRITEabc123"
+}

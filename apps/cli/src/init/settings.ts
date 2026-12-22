@@ -78,7 +78,15 @@ export function mergeClaudeSettings(existing: unknown, baseCommand: string): Jso
       }
       (g as JsonObject).hooks = kept;
     }
-    if (!placed) {
+    const shared = placed ? undefined : groups.find(sameMatcher);
+    if (shared) {
+      // Join the existing group for the same matcher instead of duplicating it.
+      ((shared as JsonObject).hooks as unknown[]).push({
+        type: 'command',
+        command,
+        timeout: spec.timeout,
+      });
+    } else if (!placed) {
       const group: JsonObject = {};
       if (spec.matcher !== undefined) group.matcher = spec.matcher;
       group.hooks = [{ type: 'command', command, timeout: spec.timeout }];

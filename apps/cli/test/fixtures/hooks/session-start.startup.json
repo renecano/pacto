@@ -1,0 +1,8 @@
+{
+  "session_id": "${SESSION}",
+  "transcript_path": "/home/ana/.claude/projects/-home-ana-app/${SESSION}.jsonl",
+  "cwd": "${REPO}",
+  "hook_event_name": "SessionStart",
+  "source": "startup",
+  "model": "claude-opus-5-5"
+}

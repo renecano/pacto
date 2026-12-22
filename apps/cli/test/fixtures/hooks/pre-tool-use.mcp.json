@@ -1,0 +1,10 @@
+{
+  "session_id": "${SESSION}",
+  "transcript_path": "/home/ana/.claude/projects/-home-ana-app/${SESSION}.jsonl",
+  "cwd": "${REPO}",
+  "permission_mode": "default",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "mcp__pacto__task_claim",
+  "tool_input": { "task_id": "tsk_abc123" },
+  "tool_use_id": "toolu_01MCPjkl012"
+}
