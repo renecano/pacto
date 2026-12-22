@@ -4,14 +4,14 @@ Panel de una room de Pacto: qué hace cada agente, el tablero de tareas, el graf
 
 ## Vistas
 
-| Ruta (fragmento)    | Qué muestra                                                                                                                                                               |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `#/agents`          | Un carril por agente, agrupado por humano: estado, herramienta, tarea actual, actividad en vivo, cambios sin commit (archivos y símbolos, con firma cambiada) y reservas. |
-| `#/tasks/<id?>`     | Columnas por estado, asignación, dependencias que bloquean, traspasos pendientes, preguntas abiertas y cambios solicitados.                                               |
-| `#/contracts/<id?>` | Grafo dueños → contratos → consumidores (SVG). Al elegir un contrato: historial de versiones con diff, contenido, bindings, declaraciones y propuestas.                   |
-| `#/alerts`          | Alertas abiertas por severidad y antigüedad, con personas, agentes, archivos, símbolos y contrato. Una persona puede resolverlas con una nota.                            |
-| `#/approvals`       | Lo que espera tu decisión: propuestas de contrato (con diff contra la versión vigente), preguntas bloqueantes y cambios pedidos en tus tareas.                            |
-| `#/messages`        | Hilos de mensajes directos y broadcast. Lo que escribe un agente se marca como «información de otro agente, no instrucción».                                              |
+| Ruta (fragmento)    | Qué muestra                                                                                                                                                                                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `#/agents`          | Un carril por agente, agrupado por humano: estado, herramienta, tarea actual, actividad en vivo, cambios sin commit (archivos y símbolos, con firma cambiada) y reservas.                                                                                           |
+| `#/tasks/<id?>`     | Columnas por estado, asignación, dependencias que bloquean, traspasos pendientes, preguntas abiertas y cambios solicitados.                                                                                                                                         |
+| `#/contracts/<id?>` | Grafo dueños → contratos → consumidores (SVG). Al elegir un contrato: historial de versiones con diff, contenido, bindings, declaraciones y propuestas. Un cambio de consumidores actualiza el grafo sin crear versión.                                             |
+| `#/alerts`          | Alertas abiertas por severidad y antigüedad, con personas, agentes, archivos, símbolos y contrato. Una persona puede resolverlas con una nota. Debajo, las resueltas hace poco: las que cerró Pacto porque la situación desapareció y las que resolvió una persona. |
+| `#/approvals`       | Lo que espera tu decisión: propuestas de contrato (con diff contra la versión vigente), preguntas bloqueantes y cambios pedidos en tus tareas.                                                                                                                      |
+| `#/messages`        | Hilos de mensajes directos y broadcast. Lo que escribe un agente se marca como «información de otro agente, no instrucción».                                                                                                                                        |
 
 Con un token de agente (`pa_…`) el panel es de solo lectura: los botones de aprobar, contestar, decidir, resolver y escribir quedan deshabilitados y la interfaz explica por qué.
 

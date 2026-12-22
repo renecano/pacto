@@ -110,7 +110,7 @@ Registro de las decisiones importantes de Pacto. Cada una tiene contexto, opció
 
 **Alternativas.** Presencia por WebSocket (no aplica a hooks de corta vida); calcular el estado solo en el cliente (cada cliente lo vería distinto).
 
-## 14. Dashboard: CSS propio con variables y CSS Modules, sin kit de UI
+## 19. Dashboard: CSS propio con variables y CSS Modules, sin kit de UI
 
 **Contexto.** El dashboard tiene que verse como un producto (oscuro, sobrio, denso), funcionar sin conexión a internet desde el mismo origen que el servidor y pesar poco, porque cada integrante lo abre junto a su editor y su agente en laptops de 8 GB.
 
@@ -118,7 +118,7 @@ Registro de las decisiones importantes de Pacto. Cada una tiene contexto, opció
 
 **Alternativas.** Tailwind (rápido, pero agrega un paso de build y clases largas en componentes que ya son densos); un kit de componentes como shadcn/ui o Radix (más dependencias y estética genérica para pocas piezas: botones, badges, formularios); CSS-in-JS en tiempo de ejecución (costo en cada render y más complejo con el export estático).
 
-## 15. Estado del dashboard: un store sin framework sobre `applyEvent`, consumido con `useSyncExternalStore`
+## 20. Estado del dashboard: un store sin framework sobre `applyEvent`, consumido con `useSyncExternalStore`
 
 **Contexto.** El dashboard tiene que mantenerse al día en tiempo real sin perder ni duplicar eventos, recuperarse de cortes de Wi-Fi y despliegues, y poder probarse sin un navegador.
 
@@ -126,7 +126,7 @@ Registro de las decisiones importantes de Pacto. Cada una tiene contexto, opció
 
 **Alternativas.** Redux/Zustand (otra dependencia para lo que ya resuelve `applyEvent`); TanStack Query con polling (más carga y latencia, y no aprovecha el replay por `seq`); estado dentro de componentes React (imposible de probar sin DOM y frágil con StrictMode).
 
-## 16. Grafo de contratos: SVG propio con layout por capas determinista
+## 21. Grafo de contratos: SVG propio con layout por capas determinista
 
 **Contexto.** El grafo muestra dueños → contratos → consumidores. En una room hay decenas de nodos como mucho, y el dibujo tiene que ser estable: el mismo estado siempre se ve igual, para que nadie pierda de vista un nodo cuando llega un evento.
 
@@ -134,7 +134,7 @@ Registro de las decisiones importantes de Pacto. Cada una tiene contexto, opció
 
 **Alternativas.** React Flow, Cytoscape o D3-force (cientos de KB para pocos nodos, y los layouts de fuerzas no son deterministas); Graphviz en WASM (pesado y sin interacción nativa).
 
-## 17. Next.js con webpack, no Turbopack, para el dashboard
+## 22. Next.js con webpack, no Turbopack, para el dashboard
 
 **Contexto.** `@pacto/protocol` se consume como código fuente TypeScript (decisión 1) y sus imports usan especificadores `./x.js` al estilo NodeNext. Turbopack (el bundler por defecto de Next 16) no resuelve `./x.js` a `./x.ts` en paquetes transpilados y el build falla.
 
@@ -142,10 +142,10 @@ Registro de las decisiones importantes de Pacto. Cada una tiene contexto, opció
 
 **Alternativas.** Compilar el protocolo a JavaScript antes del dashboard (otro paso de build que puede quedar desactualizado, contra la decisión 1); quitar las extensiones de los imports del protocolo (cambiaría el protocolo congelado y rompería su uso desde Node sin bundler). Se volverá a Turbopack cuando soporte `extensionAlias`.
 
-## 18. Servidor simulado del dashboard fiel al protocolo
+## 23. Servidor simulado del dashboard fiel al protocolo
 
 **Contexto.** El dashboard se construyó en paralelo con el CLI y con los contratos y el radar del servidor, así que hacía falta un servidor que hablara exactamente el protocolo sin esperar a esas piezas.
 
-**Elegida.** `apps/web/mock/` es un servidor HTTP + WebSocket en memoria que monta las rutas de la tabla del protocolo, valida cuerpos y queries con sus esquemas y valida **cada respuesta y cada frame** antes de enviarlo (si algo no cumple el protocolo, responde 500 y lo registra). El estado se pliega con `applyEvent`, así que el mock y los clientes derivan el estado igual. Las reglas de autorización son las del servidor real (rutas solo humanas, cambios en tareas ajenas vía solicitud, aprobadores requeridos). Un guion de hackatón (Ana front, Beto back, tres agentes) avanza paso a paso y reacciona a lo que hacen los humanos desde el dashboard. Su radar solo detecta colisiones de símbolos y conflictos de reservas; las violaciones de contrato las genera el guion, porque detectarlas es trabajo del servidor real.
+**Elegida.** `apps/web/mock/` es un servidor HTTP + WebSocket en memoria que monta las rutas de la tabla del protocolo, valida cuerpos y queries con sus esquemas y valida **cada respuesta y cada frame** antes de enviarlo (si algo no cumple el protocolo, responde 500 y lo registra). El estado se pliega con `applyEvent`, así que el mock y los clientes derivan el estado igual. Las reglas de autorización son las del servidor real (rutas solo humanas, cambios en tareas ajenas vía solicitud y aprobadores requeridos: los humanos detrás de cada consumidor, más el dueño si propone otra persona, menos quien propone). Un cambio que solo toca los consumidores llega como `contract.versioned` con la misma versión y `proposalId: null`; el dashboard lo trata como actualización de metadatos, nunca como versión nueva. Un guion de hackatón (Ana front, Beto back, tres agentes) avanza paso a paso y reacciona a lo que hacen los humanos desde el dashboard. Su radar solo detecta colisiones de símbolos y conflictos de reservas; las violaciones de contrato las genera el guion, porque detectarlas es trabajo del servidor real.
 
 **Alternativas.** MSW en el navegador (no cubre el WebSocket con replay ni sirve para probar desde otras herramientas); fixtures estáticos (no prueban la sincronización en vivo ni las acciones humanas).
