@@ -86,7 +86,8 @@ export function actorInfo(snap: RoomSnapshot, actor: ActorRef): ActorInfo {
 // Agent lanes
 // ---------------------------------------------------------------------------
 
-export type ActivityKind = 'edit' | 'progress' | 'task' | 'claim' | 'handoff' | 'question' | 'message' | 'contract';
+export type ActivityKind =
+  'edit' | 'progress' | 'task' | 'claim' | 'handoff' | 'question' | 'message' | 'contract';
 
 export interface ActivityEntry {
   seq: number;
@@ -153,7 +154,12 @@ export function describeActivity(snap: RoomSnapshot, e: PactoEvent): ActivityEnt
     case 'task.handoff':
       return { ...base, kind: 'handoff', text: `Traspasó «${e.data.task.title}»`, path: null };
     case 'handoff.accepted':
-      return { ...base, kind: 'handoff', text: `Aceptó el traspaso de «${e.data.task.title}»`, path: null };
+      return {
+        ...base,
+        kind: 'handoff',
+        text: `Aceptó el traspaso de «${e.data.task.title}»`,
+        path: null,
+      };
     case 'question.asked':
       return {
         ...base,
@@ -175,7 +181,12 @@ export function describeActivity(snap: RoomSnapshot, e: PactoEvent): ActivityEnt
     case 'message.sent':
       return { ...base, kind: 'message', text: 'Envió un mensaje', path: null };
     case 'contract.created':
-      return { ...base, kind: 'contract', text: `Creó el contrato ${e.data.contract.name}`, path: null };
+      return {
+        ...base,
+        kind: 'contract',
+        text: `Creó el contrato ${e.data.contract.name}`,
+        path: null,
+      };
     case 'proposal.created':
       return {
         ...base,
@@ -260,7 +271,10 @@ export function selectLanes(
 export function changedSymbols(ws: WorkingSet) {
   return ws.files
     .flatMap((f) => f.symbols.map((s) => ({ ...s, path: f.path })))
-    .sort((a, b) => Number(b.signatureChanged) - Number(a.signatureChanged) || a.name.localeCompare(b.name));
+    .sort(
+      (a, b) =>
+        Number(b.signatureChanged) - Number(a.signatureChanged) || a.name.localeCompare(b.name),
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -295,7 +309,9 @@ export interface BoardColumn {
 
 export function selectBoard(snap: RoomSnapshot): BoardColumn[] {
   const columns = new Map<TaskStatus, BoardCard[]>(BOARD_COLUMNS.map((s) => [s, []]));
-  const sorted = [...snap.tasks].sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
+  const sorted = [...snap.tasks].sort(
+    (a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id),
+  );
   for (const task of sorted) {
     const blockedBy = task.dependsOn
       .map((id) => ({ id, task: taskById(snap, id) ?? null }))
@@ -303,7 +319,9 @@ export function selectBoard(snap: RoomSnapshot): BoardColumn[] {
     columns.get(task.status)!.push({
       task,
       assigneeAgent: task.assigneeAgentId ? (agentById(snap, task.assigneeAgentId) ?? null) : null,
-      assigneeMember: task.assigneeMemberId ? (memberById(snap, task.assigneeMemberId) ?? null) : null,
+      assigneeMember: task.assigneeMemberId
+        ? (memberById(snap, task.assigneeMemberId) ?? null)
+        : null,
       blockedBy,
       pendingHandoffs: snap.handoffs.filter((h) => h.taskId === task.id && h.acceptedAt === null),
       openQuestions: snap.questions.filter((q) => q.taskId === task.id && q.status === 'open'),
@@ -404,7 +422,9 @@ export interface MessageThread {
 /** Group messages into threads, the most recently active first. */
 export function selectThreads(messages: readonly Message[]): MessageThread[] {
   const threads = new Map<string, MessageThread>();
-  const sorted = [...messages].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+  const sorted = [...messages].sort(
+    (a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id),
+  );
   for (const m of sorted) {
     const key = m.threadId ?? m.id;
     let t = threads.get(key);
@@ -416,7 +436,9 @@ export function selectThreads(messages: readonly Message[]): MessageThread[] {
     else t.replies.push(m);
     t.lastAt = Math.max(t.lastAt, m.createdAt);
   }
-  return [...threads.values()].sort((a, b) => b.lastAt - a.lastAt || a.threadId.localeCompare(b.threadId));
+  return [...threads.values()].sort(
+    (a, b) => b.lastAt - a.lastAt || a.threadId.localeCompare(b.threadId),
+  );
 }
 
 export function messageTargetLabel(snap: RoomSnapshot, m: Message): string {

@@ -138,9 +138,7 @@ export interface HistoryLike {
 }
 
 export type FragmentOutcome =
-  | { kind: 'none' }
-  | { kind: 'stored'; session: Session }
-  | { kind: 'invalid'; reason: string };
+  { kind: 'none' } | { kind: 'stored'; session: Session } | { kind: 'invalid'; reason: string };
 
 /**
  * If the fragment carries a token, store it (with the server URL from the
@@ -160,12 +158,14 @@ export function consumeFragment(
   // Whatever happens next, credentials leave the address bar right away.
   const cleanUrl = `${location.pathname}${location.search}${parsed.rest ? `#${parsed.rest}` : ''}`;
   history.replaceState(null, '', cleanUrl);
-  if (parsed.token === null) return { kind: 'invalid', reason: 'El enlace trae un servidor pero no un token.' };
+  if (parsed.token === null)
+    return { kind: 'invalid', reason: 'El enlace trae un servidor pero no un token.' };
   if (!isValidToken(parsed.token)) {
     return { kind: 'invalid', reason: 'El token del enlace no tiene un formato válido.' };
   }
   const serverUrl = normalizeServerUrl(parsed.server ?? defaultServer);
-  if (!serverUrl) return { kind: 'invalid', reason: 'La URL del servidor del enlace no es válida.' };
+  if (!serverUrl)
+    return { kind: 'invalid', reason: 'La URL del servidor del enlace no es válida.' };
   const session = { serverUrl, token: parsed.token };
   saveSession(storage, session);
   return { kind: 'stored', session };

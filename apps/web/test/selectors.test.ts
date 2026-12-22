@@ -45,13 +45,21 @@ describe('selectLanes', () => {
       claim('clm_2', { agentId: null, pattern: 'docs/**' }),
       claim('clm_old', { expiresAt: T0 - 1 }),
     ],
-    workingSets: [workingSet(), workingSet({ clientId: 'client-ana-0', memberId: ANA, agentId: null })],
+    workingSets: [
+      workingSet(),
+      workingSet({ clientId: 'client-ana-0', memberId: ANA, agentId: null }),
+    ],
   });
   const recent = [
     ev(1, 'agent.edit', { agentId: AGENT_FRONT, path: 'web/src/users.tsx', tool: 'Edit' }),
     ev(2, 'agent.progress', { agentId: AGENT_FRONT, taskId: 'tsk_a', summary: 'Lista lista' }),
     ev(3, 'task.updated', { task: task('tsk_a', { status: 'in_progress' }), changed: ['status'] }),
-    ev(4, 'agent.edit', { agentId: AGENT_BACK, path: 'api/src/users/service.ts', tool: 'apply_patch' }, backActor),
+    ev(
+      4,
+      'agent.edit',
+      { agentId: AGENT_BACK, path: 'api/src/users/service.ts', tool: 'apply_patch' },
+      backActor,
+    ),
     ev(5, 'room.created', { room: snap.room }, { kind: 'system' }),
   ];
 
@@ -81,14 +89,20 @@ describe('selectLanes', () => {
     const many = Array.from({ length: 20 }, (_, i) =>
       ev(i + 1, 'agent.edit', { agentId: AGENT_FRONT, path: `f${i}.ts`, tool: 'Edit' }),
     );
-    const lane = selectLanes(snap, many, T0, ANA)[0]!.agents.find((a) => a.agent.id === AGENT_FRONT)!;
+    const lane = selectLanes(snap, many, T0, ANA)[0]!.agents.find(
+      (a) => a.agent.id === AGENT_FRONT,
+    )!;
     expect(lane.activity).toHaveLength(8);
     expect(lane.activity[0]!.path).toBe('f19.ts');
   });
 
   it('lists signature changes first', () => {
     const ws = workingSet();
-    ws.files[0]!.symbols.push({ ...ws.files[0]!.symbols[0]!, name: 'aHelper', signatureChanged: false });
+    ws.files[0]!.symbols.push({
+      ...ws.files[0]!.symbols[0]!,
+      name: 'aHelper',
+      signatureChanged: false,
+    });
     expect(changedSymbols(ws).map((s) => s.name)).toEqual(['getUser', 'aHelper']);
   });
 });
@@ -98,17 +112,43 @@ describe('selectBoard', () => {
     const snap = snapshot({
       tasks: [
         task('tsk_api', { status: 'in_progress', assigneeAgentId: AGENT_BACK }),
-        task('tsk_ui', { status: 'blocked', dependsOn: ['tsk_api', 'tsk_done', 'tsk_gone'], assigneeMemberId: ANA }),
+        task('tsk_ui', {
+          status: 'blocked',
+          dependsOn: ['tsk_api', 'tsk_done', 'tsk_gone'],
+          assigneeMemberId: ANA,
+        }),
         task('tsk_done', { status: 'done' }),
       ],
       handoffs: [
-        { id: 'hof_1', roomId: 'room_test', taskId: 'tsk_api', from: backActor, toAgentId: null, toMemberId: ANA, context: 'Falta auth', createdAt: T0, acceptedAt: null, acceptedBy: null },
+        {
+          id: 'hof_1',
+          roomId: 'room_test',
+          taskId: 'tsk_api',
+          from: backActor,
+          toAgentId: null,
+          toMemberId: ANA,
+          context: 'Falta auth',
+          createdAt: T0,
+          acceptedAt: null,
+          acceptedBy: null,
+        },
       ],
-      questions: [question('qst_1', { taskId: 'tsk_ui' }), question('qst_2', { taskId: 'tsk_ui', status: 'answered', answer: 'sí', answeredAt: T0 })],
+      questions: [
+        question('qst_1', { taskId: 'tsk_ui' }),
+        question('qst_2', { taskId: 'tsk_ui', status: 'answered', answer: 'sí', answeredAt: T0 }),
+      ],
       taskChangeRequests: [taskChange('tcr_1', { taskId: 'tsk_ui' })],
     });
     const board = selectBoard(snap);
-    expect(board.map((c) => c.status)).toEqual(['open', 'claimed', 'in_progress', 'blocked', 'review', 'done', 'cancelled']);
+    expect(board.map((c) => c.status)).toEqual([
+      'open',
+      'claimed',
+      'in_progress',
+      'blocked',
+      'review',
+      'done',
+      'cancelled',
+    ]);
     const ui = board.find((c) => c.status === 'blocked')!.cards[0]!;
     expect(ui.blockedBy.map((b) => b.id)).toEqual(['tsk_api', 'tsk_gone']);
     expect(ui.blockedBy[1]!.task).toBeNull();
@@ -126,12 +166,21 @@ describe('selectApprovals', () => {
     contracts: [contract('ctr_users')],
     proposals: [
       proposal('prp_1'),
-      proposal('prp_reviewed', { reviews: [{ memberId: ANA, decision: 'approve', comment: null, at: T0 }] }),
+      proposal('prp_reviewed', {
+        reviews: [{ memberId: ANA, decision: 'approve', comment: null, at: T0 }],
+      }),
       proposal('prp_other', { requiredApprovers: [BETO] }),
       proposal('prp_done', { status: 'approved' }),
     ],
-    questions: [question('qst_1', { createdAt: T0 + 5 }), question('qst_0'), question('qst_beto', { toMemberId: BETO })],
-    taskChangeRequests: [taskChange('tcr_1'), taskChange('tcr_done', { status: 'approved', decidedAt: T0 })],
+    questions: [
+      question('qst_1', { createdAt: T0 + 5 }),
+      question('qst_0'),
+      question('qst_beto', { toMemberId: BETO }),
+    ],
+    taskChangeRequests: [
+      taskChange('tcr_1'),
+      taskChange('tcr_done', { status: 'approved', decidedAt: T0 }),
+    ],
   });
 
   it('returns only what waits for this human, oldest first', () => {
@@ -152,9 +201,19 @@ describe('selectAlerts', () => {
       alert('alr_w_old', { severity: 'warning', createdAt: T0 }),
       alert('alr_crit', { severity: 'critical', createdAt: T0 + 1 }),
       alert('alr_w_new', { severity: 'warning', createdAt: T0 + 5 }),
-      alert('alr_res', { severity: 'critical', status: 'resolved', resolvedAt: T0, resolvedBy: 'auto' }),
+      alert('alr_res', {
+        severity: 'critical',
+        status: 'resolved',
+        resolvedAt: T0,
+        resolvedBy: 'auto',
+      }),
     ];
-    expect(selectAlerts(alerts).map((a) => a.id)).toEqual(['alr_crit', 'alr_w_new', 'alr_w_old', 'alr_info']);
+    expect(selectAlerts(alerts).map((a) => a.id)).toEqual([
+      'alr_crit',
+      'alr_w_new',
+      'alr_w_old',
+      'alr_info',
+    ]);
     expect(alertCounts(alerts)).toEqual({ critical: 1, warning: 2, info: 1 });
   });
 });
@@ -181,7 +240,9 @@ describe('selectThreads and names', () => {
     expect(actorInfo(snap, backActor).label).toBe('Back (Codex) de Beto');
     expect(actorInfo(snap, { kind: 'member', memberId: ANA }).label).toBe('Ana');
     expect(actorInfo(snap, { kind: 'system' }).label).toBe('Pacto');
-    expect(actorInfo(snap, { kind: 'member', memberId: 'mem_zzz' }).label).toBe('integrante desconocido');
+    expect(actorInfo(snap, { kind: 'member', memberId: 'mem_zzz' }).label).toBe(
+      'integrante desconocido',
+    );
   });
 });
 
@@ -194,7 +255,10 @@ describe('layoutContractGraph', () => {
         kind: 'event',
         ownerAgentId: null,
         ownerMemberId: ANA,
-        consumers: [{ memberId: BETO, agentId: null }, { memberId: ANA, agentId: AGENT_FRONT }],
+        consumers: [
+          { memberId: BETO, agentId: null },
+          { memberId: ANA, agentId: AGENT_FRONT },
+        ],
       }),
     ],
     proposals: [proposal('prp_1')],
@@ -214,7 +278,11 @@ describe('layoutContractGraph', () => {
   });
 
   it('is deterministic regardless of input order', () => {
-    const reversed = { ...snap, contracts: [...snap.contracts].reverse(), members: [...snap.members].reverse() };
+    const reversed = {
+      ...snap,
+      contracts: [...snap.contracts].reverse(),
+      members: [...snap.members].reverse(),
+    };
     expect(layoutContractGraph(reversed)).toEqual(layoutContractGraph(snap));
   });
 

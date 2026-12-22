@@ -2,14 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { diffLines, diffStats, splitLines, toHunks, type DiffLine } from '../src/lib/diff';
 
 function rebuild(lines: DiffLine[], side: 'old' | 'new'): string[] {
-  return lines.filter((l) => l.op === 'equal' || l.op === (side === 'old' ? 'del' : 'add')).map((l) => l.text);
+  return lines
+    .filter((l) => l.op === 'equal' || l.op === (side === 'old' ? 'del' : 'add'))
+    .map((l) => l.text);
 }
 
 function lcsLength(a: string[], b: string[]): number {
   const dp = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
   for (let i = 1; i <= a.length; i++)
     for (let j = 1; j <= b.length; j++)
-      dp[i]![j] = a[i - 1] === b[j - 1] ? dp[i - 1]![j - 1]! + 1 : Math.max(dp[i - 1]![j]!, dp[i]![j - 1]!);
+      dp[i]![j] =
+        a[i - 1] === b[j - 1] ? dp[i - 1]![j - 1]! + 1 : Math.max(dp[i - 1]![j]!, dp[i]![j - 1]!);
   return dp[a.length]![b.length]!;
 }
 
@@ -51,7 +54,8 @@ describe('diffLines', () => {
     const rand = prng(42);
     const alphabet = ['a', 'b', 'c', 'd'];
     for (let iter = 0; iter < 300; iter++) {
-      const gen = () => Array.from({ length: Math.floor(rand() * 12) }, () => alphabet[Math.floor(rand() * 4)]!);
+      const gen = () =>
+        Array.from({ length: Math.floor(rand() * 12) }, () => alphabet[Math.floor(rand() * 4)]!);
       const a = gen();
       const b = gen();
       const d = diffLines(a.join('\n'), b.join('\n'));

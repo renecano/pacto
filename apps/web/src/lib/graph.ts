@@ -82,7 +82,9 @@ function describeParty(snap: RoomSnapshot, p: PartyRef): { label: string; sub: s
 }
 
 function ownerOf(c: Contract): PartyRef {
-  return c.ownerAgentId ? { kind: 'agent', id: c.ownerAgentId } : { kind: 'member', id: c.ownerMemberId };
+  return c.ownerAgentId
+    ? { kind: 'agent', id: c.ownerAgentId }
+    : { kind: 'member', id: c.ownerMemberId };
 }
 
 function compareText(a: string, b: string): number {
@@ -136,7 +138,12 @@ export function layoutContractGraph(snap: RoomSnapshot): GraphLayout {
       bary: e.positions.reduce((s, p) => s + p, 0) / e.positions.length,
       ...describeParty(snap, e.ref),
     }))
-    .sort((a, b) => a.bary - b.bary || compareText(a.label, b.label) || compareText(partyKey(a.ref), partyKey(b.ref)));
+    .sort(
+      (a, b) =>
+        a.bary - b.bary ||
+        compareText(a.label, b.label) ||
+        compareText(partyKey(a.ref), partyKey(b.ref)),
+    );
 
   const rows = (n: number, h: number) => n * h + Math.max(0, n - 1) * GRAPH.rowGap;
   const innerHeight = Math.max(
@@ -210,5 +217,12 @@ export function layoutContractGraph(snap: RoomSnapshot): GraphLayout {
     }
   }
 
-  return { width, height, owners: ownerNodes, contracts: contractNodes, consumers: consumerNodes, edges };
+  return {
+    width,
+    height,
+    owners: ownerNodes,
+    contracts: contractNodes,
+    consumers: consumerNodes,
+    edges,
+  };
 }

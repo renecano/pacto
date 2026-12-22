@@ -261,5 +261,13 @@ export function ev<T extends PactoEvent['type']>(
   actor: ActorRef = frontActor,
 ): PactoEvent {
   evtCounter++;
-  return { seq, id: `evt_${seq}x${evtCounter}`, roomId: ROOM_ID, type, actor, at: T0 + seq * 1000, data } as PactoEvent;
+  return {
+    seq,
+    id: `evt_${seq}x${evtCounter}`,
+    roomId: ROOM_ID,
+    type,
+    actor,
+    at: T0 + seq * 1000,
+    data,
+  } as PactoEvent;
 }

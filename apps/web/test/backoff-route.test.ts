@@ -28,7 +28,10 @@ describe('hash routes', () => {
     expect(parseRoute('#token=pm_x')).toEqual(DEFAULT_ROUTE);
   });
   it('round-trips', () => {
-    expect(parseRoute(formatRoute({ view: 'alerts', id: 'alr_1' }))).toEqual({ view: 'alerts', id: 'alr_1' });
+    expect(parseRoute(formatRoute({ view: 'alerts', id: 'alr_1' }))).toEqual({
+      view: 'alerts',
+      id: 'alr_1',
+    });
     expect(formatRoute({ view: 'messages', id: null })).toBe('#/messages');
   });
 });

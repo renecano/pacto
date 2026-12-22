@@ -125,7 +125,8 @@ const defaultTimers: Timers = {
 function describeError(err: unknown): string {
   if (err instanceof PactoApiError) {
     if (err.code === 'network') return 'No se pudo contactar al servidor.';
-    if (err.code === 'invalid_response') return 'El servidor respondió algo que no cumple el protocolo.';
+    if (err.code === 'invalid_response')
+      return 'El servidor respondió algo que no cumple el protocolo.';
     return `Error del servidor (${err.code}): ${err.message}`;
   }
   return err instanceof Error ? err.message : String(err);
@@ -144,8 +145,7 @@ export function createRoomStore(options: RoomStoreOptions): RoomStore {
   const staleAfterMs = options.staleAfterMs ?? WS_HEARTBEAT_MS * 2.5;
   const offlineAfter = options.offlineAfterAttempts ?? 4;
   const createWebSocket: WebSocketFactory =
-    options.createWebSocket ??
-    ((url) => new WebSocket(url) as unknown as WebSocketLike);
+    options.createWebSocket ?? ((url) => new WebSocket(url) as unknown as WebSocketLike);
   const client = new PactoClient({
     baseUrl: options.serverUrl,
     token: options.token,

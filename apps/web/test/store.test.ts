@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WS_CLOSE, WS_HEARTBEAT_MS, type PactoEvent, type RoomSnapshot, type ServerFrame } from '@pacto/protocol';
+import {
+  WS_CLOSE,
+  WS_HEARTBEAT_MS,
+  type PactoEvent,
+  type RoomSnapshot,
+  type ServerFrame,
+} from '@pacto/protocol';
 import { createRoomStore, type RoomStore, type WebSocketLike } from '../src/lib/store';
 import { ANA, ROOM_ID, T0, ev, member, snapshot, task } from './fixtures';
 
@@ -57,12 +63,16 @@ function harness(initial: RoomSnapshot, opts: { random?: number } = {}): Harness
     fetchCalls.push(url.pathname + url.search);
     if (server.failNetwork) throw new TypeError('fetch failed');
     if (server.status !== 200) {
-      return new Response(JSON.stringify({ error: { code: 'unauthorized', message: 'invalid token' } }), {
-        status: server.status,
-      });
+      return new Response(
+        JSON.stringify({ error: { code: 'unauthorized', message: 'invalid token' } }),
+        {
+          status: server.status,
+        },
+      );
     }
     let body: unknown;
-    if (url.pathname === '/api/me') body = { room: server.snapshot.room, member: server.snapshot.members[0], agent: null };
+    if (url.pathname === '/api/me')
+      body = { room: server.snapshot.room, member: server.snapshot.members[0], agent: null };
     else if (url.pathname === '/api/state') body = server.snapshot;
     else if (url.pathname === '/api/events') {
       const after = Number(url.searchParams.get('after') ?? 0);
@@ -185,7 +195,10 @@ describe('room store: events', () => {
     const h = harness(snapshot());
     const s = await connect(h);
     // The server is at seq 4; the client missed 1..3.
-    h.server.snapshot = snapshot({ headSeq: 4, tasks: [task('tsk_1'), task('tsk_2'), task('tsk_3'), task('tsk_4')] });
+    h.server.snapshot = snapshot({
+      headSeq: 4,
+      tasks: [task('tsk_1'), task('tsk_2'), task('tsk_3'), task('tsk_4')],
+    });
     s.frame({ type: 'event', event: taskEvent(4) });
     // Arrives while the refetch is in flight.
     s.frame({ type: 'event', event: taskEvent(5) });
@@ -194,7 +207,13 @@ describe('room store: events', () => {
     const st = h.store.getState();
     expect(h.fetchCalls.filter((c) => c === '/api/state')).toHaveLength(2);
     expect(st.snapshot?.headSeq).toBe(5);
-    expect(st.snapshot?.tasks.map((t) => t.id)).toEqual(['tsk_1', 'tsk_2', 'tsk_3', 'tsk_4', 'tsk_5']);
+    expect(st.snapshot?.tasks.map((t) => t.id)).toEqual([
+      'tsk_1',
+      'tsk_2',
+      'tsk_3',
+      'tsk_4',
+      'tsk_5',
+    ]);
     expect(st.status).toBe('live');
   });
 
@@ -203,7 +222,10 @@ describe('room store: events', () => {
     const s = await connect(h);
     s.frame('not json');
     expect(h.store.getState().error).toMatch(/JSON/);
-    s.frame({ type: 'event', event: { seq: 1, type: 'task.created', data: { task: { id: 'x' } } } });
+    s.frame({
+      type: 'event',
+      event: { seq: 1, type: 'task.created', data: { task: { id: 'x' } } },
+    });
     expect(h.store.getState().error).toMatch(/protocolo/);
     expect(h.store.getState().snapshot?.headSeq).toBe(0);
     expect(h.store.getState().status).toBe('live');

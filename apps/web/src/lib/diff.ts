@@ -53,7 +53,8 @@ export function diffLines(oldText: string, newText: string): DiffLine[] {
   }
 
   const out: DiffLine[] = [];
-  for (let i = 0; i < start; i++) out.push({ op: 'equal', text: a[i]!, oldNo: i + 1, newNo: i + 1 });
+  for (let i = 0; i < start; i++)
+    out.push({ op: 'equal', text: a[i]!, oldNo: i + 1, newNo: i + 1 });
   const middle = myers(a.slice(start, endA), b.slice(start, endB));
   let oi = start;
   let ni = start;

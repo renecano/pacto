@@ -34,7 +34,15 @@ describe('tokens', () => {
     expect(tokenKind(AGENT_TOKEN)).toBe('agent');
   });
   it('rejects malformed tokens', () => {
-    for (const t of ['', 'pm_', 'px_' + 'a'.repeat(20), 'pm_abc', 'pm_' + 'a'.repeat(300), 'pm_a b c d e f g h', '<script>']) {
+    for (const t of [
+      '',
+      'pm_',
+      'px_' + 'a'.repeat(20),
+      'pm_abc',
+      'pm_' + 'a'.repeat(300),
+      'pm_a b c d e f g h',
+      '<script>',
+    ]) {
       expect(isValidToken(t)).toBe(false);
       expect(tokenKind(t)).toBeNull();
     }
@@ -62,7 +70,9 @@ describe('server URLs', () => {
     expect(wsUrlFor('https://pacto.fly.dev', '/ws')).toBe('wss://pacto.fly.dev/ws');
   });
   it('defaults to the env value, then the page origin', () => {
-    expect(defaultServerUrl('http://localhost:3000', 'http://localhost:8790/')).toBe('http://localhost:8790');
+    expect(defaultServerUrl('http://localhost:3000', 'http://localhost:8790/')).toBe(
+      'http://localhost:8790',
+    );
     expect(defaultServerUrl('http://localhost:3000', undefined)).toBe('http://localhost:3000');
     expect(defaultServerUrl('http://localhost:3000', 'not a url::')).toBe('http://localhost:3000');
   });
@@ -75,7 +85,11 @@ describe('fragment parsing', () => {
       server: 'http://localhost:8790',
       rest: '',
     });
-    expect(parseFragment(`#/tasks&token=${MEMBER_TOKEN}`)).toEqual({ token: MEMBER_TOKEN, server: null, rest: '/tasks' });
+    expect(parseFragment(`#/tasks&token=${MEMBER_TOKEN}`)).toEqual({
+      token: MEMBER_TOKEN,
+      server: null,
+      rest: '/tasks',
+    });
     expect(parseFragment('#/agents')).toEqual({ token: null, server: null, rest: '/agents' });
     expect(parseFragment('')).toEqual({ token: null, server: null, rest: '' });
   });
@@ -87,16 +101,32 @@ describe('consumeFragment', () => {
   it('moves the token to storage and removes it from the URL', () => {
     const storage = memoryStorage();
     const history = { replaceState: vi.fn() };
-    const out = consumeFragment(loc(`#token=${MEMBER_TOKEN}`), history, storage, 'http://localhost:8787');
-    expect(out).toEqual({ kind: 'stored', session: { serverUrl: 'http://localhost:8787', token: MEMBER_TOKEN } });
+    const out = consumeFragment(
+      loc(`#token=${MEMBER_TOKEN}`),
+      history,
+      storage,
+      'http://localhost:8787',
+    );
+    expect(out).toEqual({
+      kind: 'stored',
+      session: { serverUrl: 'http://localhost:8787', token: MEMBER_TOKEN },
+    });
     expect(history.replaceState).toHaveBeenCalledWith(null, '', '/');
-    expect(loadSession(storage)).toEqual({ serverUrl: 'http://localhost:8787', token: MEMBER_TOKEN });
+    expect(loadSession(storage)).toEqual({
+      serverUrl: 'http://localhost:8787',
+      token: MEMBER_TOKEN,
+    });
   });
 
   it('keeps a view in the fragment and honors a server next to the token', () => {
     const storage = memoryStorage();
     const history = { replaceState: vi.fn() };
-    consumeFragment(loc(`#/approvals&token=${AGENT_TOKEN}&server=http://127.0.0.1:8790`), history, storage, 'http://x');
+    consumeFragment(
+      loc(`#/approvals&token=${AGENT_TOKEN}&server=http://127.0.0.1:8790`),
+      history,
+      storage,
+      'http://x',
+    );
     expect(history.replaceState).toHaveBeenCalledWith(null, '', '/#/approvals');
     expect(loadSession(storage)?.serverUrl).toBe('http://127.0.0.1:8790');
   });
@@ -105,9 +135,17 @@ describe('consumeFragment', () => {
     const storage = memoryStorage();
     saveSession(storage, { serverUrl: 'https://pacto.fly.dev', token: MEMBER_TOKEN });
     const history = { replaceState: vi.fn() };
-    const out = consumeFragment(loc('#server=https://evil.example'), history, storage, 'https://pacto.fly.dev');
+    const out = consumeFragment(
+      loc('#server=https://evil.example'),
+      history,
+      storage,
+      'https://pacto.fly.dev',
+    );
     expect(out.kind).toBe('invalid');
-    expect(loadSession(storage)).toEqual({ serverUrl: 'https://pacto.fly.dev', token: MEMBER_TOKEN });
+    expect(loadSession(storage)).toEqual({
+      serverUrl: 'https://pacto.fly.dev',
+      token: MEMBER_TOKEN,
+    });
     expect(history.replaceState).toHaveBeenCalledWith(null, '', '/');
   });
 
@@ -122,7 +160,9 @@ describe('consumeFragment', () => {
 
   it('does nothing without credentials in the fragment', () => {
     const history = { replaceState: vi.fn() };
-    expect(consumeFragment(loc('#/tasks'), history, memoryStorage(), 'http://x')).toEqual({ kind: 'none' });
+    expect(consumeFragment(loc('#/tasks'), history, memoryStorage(), 'http://x')).toEqual({
+      kind: 'none',
+    });
     expect(history.replaceState).not.toHaveBeenCalled();
   });
 });
@@ -132,7 +172,10 @@ describe('stored session', () => {
     const storage = memoryStorage();
     storage.setItem(SESSION_STORAGE_KEY, '{nope');
     expect(loadSession(storage)).toBeNull();
-    storage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ serverUrl: 'javascript:x', token: MEMBER_TOKEN }));
+    storage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({ serverUrl: 'javascript:x', token: MEMBER_TOKEN }),
+    );
     expect(loadSession(storage)).toBeNull();
     storage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ serverUrl: 'http://x', token: 'bad' }));
     expect(loadSession(storage)).toBeNull();
