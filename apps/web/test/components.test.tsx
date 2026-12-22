@@ -16,6 +16,7 @@ import {
   agent,
   alert,
   contract,
+  ev,
   message,
   proposal,
   question,
@@ -269,6 +270,38 @@ describe('alerts', () => {
     fireEvent.click(screen.getByTestId('alert-filter-info'));
     expect(screen.queryByTestId('alert-alr_c')).toBeNull();
     expect(screen.getByTestId('alert-alr_i')).toBeInTheDocument();
+  });
+
+  it('keeps recently resolved alerts visible, telling auto from manual', () => {
+    const auto = alert('alr_gone', {
+      title: 'Choque en UserCard',
+      status: 'resolved',
+      resolvedBy: 'auto',
+      resolvedAt: T0 + 2000,
+    });
+    const manual = alert('alr_ok', {
+      title: 'Reserva pisada',
+      status: 'resolved',
+      resolvedBy: BETO,
+      resolvedAt: T0 + 3000,
+    });
+    renderWithRoom(<AlertsView />, {
+      snapshot: snapshot(),
+      identity: ana,
+      recent: [
+        ev(2, 'alert.resolved', { alert: auto }, { kind: 'system' }),
+        ev(3, 'alert.resolved', { alert: manual }, { kind: 'member', memberId: BETO }),
+      ],
+    });
+    expect(screen.getByTestId('alerts-empty')).toBeInTheDocument();
+    const list = screen.getByTestId('alert-resolved-list');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    const autoRow = screen.getByTestId('alert-resolved-alr_gone');
+    expect(autoRow).toHaveAttribute('data-resolution', 'auto');
+    expect(autoRow).toHaveTextContent('Pacto la cerró: la situación desapareció');
+    const manualRow = screen.getByTestId('alert-resolved-alr_ok');
+    expect(manualRow).toHaveAttribute('data-resolution', 'member');
+    expect(manualRow).toHaveTextContent('Resuelta por Beto');
   });
 });
 

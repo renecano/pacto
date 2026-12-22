@@ -3,7 +3,14 @@ import { useMemo, useState } from 'react';
 import type { Alert, Severity } from '@pacto/protocol';
 import { ALERT_KIND_LABEL, SEVERITY_LABEL, dateTime, relativeTime } from '../../lib/labels';
 import { formatRoute } from '../../lib/route';
-import { alertCounts, contractById, selectAlerts, taskById } from '../../lib/selectors';
+import {
+  alertCounts,
+  contractById,
+  selectAlerts,
+  selectRecentlyResolved,
+  taskById,
+  type ResolvedAlertEntry,
+} from '../../lib/selectors';
 import { AgentName, MemberName } from '../people';
 import { HUMAN_ONLY_REASON, useAction, useRoom } from '../room-context';
 import {
@@ -27,11 +34,15 @@ export const SEVERITY_TONE: Record<Severity, Tone> = {
 type Filter = 'all' | Severity;
 
 export function AlertsView() {
-  const { snapshot } = useRoom();
+  const { snapshot, state } = useRoom();
   const [filter, setFilter] = useState<Filter>('all');
   const sorted = useMemo(() => selectAlerts(snapshot.alerts), [snapshot.alerts]);
   const counts = alertCounts(snapshot.alerts);
   const shown = filter === 'all' ? sorted : sorted.filter((a) => a.severity === filter);
+  const resolved = useMemo(
+    () => selectRecentlyResolved(snapshot, state.recent),
+    [snapshot, state.recent],
+  );
 
   return (
     <div className={s.view}>
@@ -74,7 +85,48 @@ export function AlertsView() {
           ))}
         </div>
       )}
+      {resolved.length > 0 ? (
+        <section className={s.stack} aria-labelledby="resolved-heading">
+          <h2 id="resolved-heading" className={s.subhead}>
+            Resueltas recientemente
+          </h2>
+          <ul className={s.list} data-testid="alert-resolved-list">
+            {resolved.map((r) => (
+              <ResolvedRow key={r.alert.id} entry={r} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
+  );
+}
+
+function ResolvedRow({ entry }: { entry: ResolvedAlertEntry }) {
+  const { now } = useRoom();
+  const { alert } = entry;
+  return (
+    <li
+      className={s.row}
+      data-testid={`alert-resolved-${alert.id}`}
+      data-resolution={entry.auto ? 'auto' : 'member'}
+    >
+      <Badge tone={SEVERITY_TONE[alert.severity]}>{SEVERITY_LABEL[alert.severity]}</Badge>
+      <span className={s.grow}>{alert.title}</span>
+      <span className={s.meta}>
+        {entry.auto ? (
+          'Pacto la cerró: la situación desapareció'
+        ) : entry.memberId ? (
+          <>
+            Resuelta por <MemberName id={entry.memberId} />
+          </>
+        ) : (
+          'Resuelta'
+        )}
+      </span>
+      <span className={s.meta} title={dateTime(entry.at)}>
+        {relativeTime(entry.at, now)}
+      </span>
+    </li>
   );
 }
 

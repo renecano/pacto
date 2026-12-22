@@ -3,7 +3,10 @@ import {
   actorInfo,
   alertCounts,
   changedSymbols,
+  describeActivity,
+  isContractMetadataUpdate,
   selectAlerts,
+  selectRecentlyResolved,
   selectApprovals,
   selectBoard,
   selectLanes,
@@ -291,5 +294,85 @@ describe('layoutContractGraph', () => {
     expect(g.contracts).toEqual([]);
     expect(g.edges).toEqual([]);
     expect(g.height).toBeGreaterThan(0);
+  });
+});
+
+describe('contract.versioned as a metadata update', () => {
+  const c = contract('ctr_users', { version: 2 });
+  const snap = snapshot({ contracts: [c] });
+  const consumersOnly = ev(5, 'contract.versioned', {
+    contract: c,
+    previousVersion: 2,
+    proposalId: null,
+  });
+  const bump = ev(6, 'contract.versioned', {
+    contract: c,
+    previousVersion: 1,
+    proposalId: 'prp_1',
+  });
+
+  it('tells a consumers-only change apart from a new version', () => {
+    if (consumersOnly.type !== 'contract.versioned' || bump.type !== 'contract.versioned') {
+      throw new Error('unreachable');
+    }
+    expect(isContractMetadataUpdate(consumersOnly)).toBe(true);
+    expect(isContractMetadataUpdate(bump)).toBe(false);
+  });
+
+  it('describes each one accordingly in the agent lane', () => {
+    expect(describeActivity(snap, consumersOnly)?.text).toBe(
+      `Actualizó los consumidores de ${c.name}`,
+    );
+    expect(describeActivity(snap, bump)?.text).toBe(`Publicó ${c.name} v2`);
+  });
+});
+
+describe('selectRecentlyResolved', () => {
+  const system = { kind: 'system' } as const;
+  const anaMember = { kind: 'member', memberId: ANA } as const;
+  const autoClosed = alert('alr_auto', {
+    status: 'resolved',
+    resolvedBy: 'auto',
+    resolvedAt: T0 + 3000,
+  });
+  const byHand = alert('alr_hand', {
+    status: 'resolved',
+    resolvedBy: ANA,
+    resolvedAt: T0 + 4000,
+  });
+  const reopened = alert('alr_again', { status: 'resolved', resolvedBy: 'auto' });
+
+  it('lists resolutions newest first, auto ones from the system actor', () => {
+    const recent = [
+      ev(3, 'alert.resolved', { alert: autoClosed }, system),
+      ev(4, 'alert.resolved', { alert: byHand }, anaMember),
+      ev(5, 'alert.resolved', { alert: reopened }, system),
+    ];
+    const snap = snapshot({ alerts: [alert('alr_again')] });
+    const out = selectRecentlyResolved(snap, recent);
+    expect(out.map((r) => r.alert.id)).toEqual(['alr_hand', 'alr_auto']);
+    expect(out[0]).toMatchObject({ auto: false, memberId: ANA, at: T0 + 4000 });
+    expect(out[1]).toMatchObject({ auto: true, memberId: null, at: T0 + 3000 });
+  });
+
+  it('dedupes by alert, respects the limit and ignores other events', () => {
+    const recent = [
+      ev(1, 'alert.raised', { alert: alert('alr_auto') }, system),
+      ev(2, 'alert.resolved', { alert: autoClosed }, system),
+      ev(3, 'alert.resolved', { alert: autoClosed }, system),
+      ev(4, 'alert.resolved', { alert: byHand }, anaMember),
+    ];
+    expect(selectRecentlyResolved(snapshot(), recent)).toHaveLength(2);
+    expect(selectRecentlyResolved(snapshot(), recent, 1).map((r) => r.alert.id)).toEqual([
+      'alr_hand',
+    ]);
+  });
+
+  it('falls back to the member actor when resolvedBy is missing', () => {
+    const odd = alert('alr_odd', { status: 'resolved', resolvedBy: null, resolvedAt: null });
+    const [entry] = selectRecentlyResolved(snapshot(), [
+      ev(7, 'alert.resolved', { alert: odd }, anaMember),
+    ]);
+    expect(entry).toMatchObject({ auto: false, memberId: ANA, at: T0 + 7000 });
   });
 });

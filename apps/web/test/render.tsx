@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { PactoClient, type RoomSnapshot } from '@pacto/protocol';
+import { PactoClient, type PactoEvent, type RoomSnapshot } from '@pacto/protocol';
 import { RoomProvider, type RoomContextValue } from '../src/components/room-context';
 import type { Identity, RoomState, RoomStore } from '../src/lib/store';
 import { T0 } from './fixtures';
@@ -20,6 +20,7 @@ export function renderWithRoom(
   opts: {
     snapshot: RoomSnapshot;
     identity: Identity;
+    recent?: PactoEvent[];
     respond?: (call: Call) => { status: number; body: unknown };
   },
 ) {
@@ -45,7 +46,7 @@ export function renderWithRoom(
     status: 'live',
     snapshot: opts.snapshot,
     identity: opts.identity,
-    recent: [],
+    recent: opts.recent ?? [],
     error: null,
     attempt: 0,
     nextRetryAt: null,

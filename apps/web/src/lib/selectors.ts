@@ -187,6 +187,15 @@ export function describeActivity(snap: RoomSnapshot, e: PactoEvent): ActivityEnt
         text: `Creó el contrato ${e.data.contract.name}`,
         path: null,
       };
+    case 'contract.versioned':
+      return {
+        ...base,
+        kind: 'contract',
+        text: isContractMetadataUpdate(e)
+          ? `Actualizó los consumidores de ${e.data.contract.name}`
+          : `Publicó ${e.data.contract.name} v${e.data.contract.version}`,
+        path: null,
+      };
     case 'proposal.created':
       return {
         ...base,
@@ -389,6 +398,50 @@ export function selectAlerts(alerts: readonly Alert[]): Alert[] {
     );
 }
 
+export interface ResolvedAlertEntry {
+  alert: Alert;
+  seq: number;
+  at: number;
+  /** True when the radar closed it because the situation disappeared. */
+  auto: boolean;
+  /** The member who resolved it by hand; null for automatic resolutions. */
+  memberId: string | null;
+}
+
+/**
+ * Alerts resolved in the recent event window, newest first. The snapshot only
+ * keeps open alerts, so this is the only place a closed one stays visible.
+ * `resolvedBy: 'auto'` comes from the `system` actor; anything else is the id
+ * of the member who resolved it. An alert that is open again is left out.
+ */
+export function selectRecentlyResolved(
+  snap: RoomSnapshot,
+  recent: readonly PactoEvent[],
+  limit = 10,
+): ResolvedAlertEntry[] {
+  const open = new Set(snap.alerts.map((a) => a.id));
+  const seen = new Set<string>();
+  const out: ResolvedAlertEntry[] = [];
+  for (let i = recent.length - 1; i >= 0 && out.length < limit; i--) {
+    const e = recent[i]!;
+    if (e.type !== 'alert.resolved') continue;
+    const alert = e.data.alert;
+    if (seen.has(alert.id) || open.has(alert.id)) continue;
+    seen.add(alert.id);
+    const auto = alert.resolvedBy === 'auto';
+    out.push({
+      alert,
+      seq: e.seq,
+      at: alert.resolvedAt ?? e.at,
+      auto,
+      memberId: auto
+        ? null
+        : (alert.resolvedBy ?? (e.actor.kind === 'member' ? e.actor.memberId : null)),
+    });
+  }
+  return out;
+}
+
 export function alertCounts(alerts: readonly Alert[]): Record<Severity, number> {
   const out: Record<Severity, number> = { critical: 0, warning: 0, info: 0 };
   for (const a of alerts) if (a.status === 'open') out[a.severity]++;
@@ -398,6 +451,18 @@ export function alertCounts(alerts: readonly Alert[]): Record<Severity, number> 
 // ---------------------------------------------------------------------------
 // Contracts
 // ---------------------------------------------------------------------------
+
+/**
+ * `contract.versioned` doubles as the "consumers changed" event: when only the
+ * consumer list changes the server re-emits it with the same version
+ * (`previousVersion === contract.version`, `proposalId: null`). That is a
+ * metadata update, never a new version.
+ */
+export function isContractMetadataUpdate(
+  e: Extract<PactoEvent, { type: 'contract.versioned' }>,
+): boolean {
+  return e.data.previousVersion === e.data.contract.version;
+}
 
 export function pendingProposalsFor(snap: RoomSnapshot, contractId: string): Proposal[] {
   return snap.proposals.filter((p) => p.contractId === contractId && p.status === 'pending');
