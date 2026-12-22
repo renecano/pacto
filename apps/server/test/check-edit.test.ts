@@ -19,7 +19,7 @@ import {
 
 const CONTRACT = `
 export interface User { id: string; name: string }
-export async function getUser(id: string): Promise<User>;
+export function getUser(id: string): Promise<User>;
 `;
 const COMPLIANT = `
 export interface User { id: string; name: string }

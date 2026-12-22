@@ -112,9 +112,20 @@ function lines(node: Node): { startLine: number; endLine: number } {
   return { startLine: node.startPosition.row + 1, endLine: node.endPosition.row + 1 };
 }
 
+/**
+ * `async` only changes what callers see when the return type is inferred:
+ * `async f(): Promise<T>` and `f(): Promise<T>` have the same type, and a
+ * TypeScript contract cannot even write the first form (TS1040 in a
+ * declaration). So with an explicit return type it is not part of the
+ * signature.
+ */
+function asyncIsSignature(fn: Node): boolean {
+  return field(fn, 'return_type') === null;
+}
+
 function functionSignature(node: Node, name: string): string {
   const mods = kids(node)
-    .filter((c) => c.type === 'async' || c.type === '*')
+    .filter((c) => (c.type === 'async' && asyncIsSignature(node)) || c.type === '*')
     .map((c) => c.type);
   return collapse(
     [
@@ -156,8 +167,14 @@ function classMembers(body: Node | null, className: string, exported: boolean): 
   for (const m of kids(body)) {
     const name = memberName(m);
     if (!name) continue;
+    const value = field(m, 'value');
+    const fnNode =
+      value && (value.type === 'arrow_function' || value.type === 'function_expression')
+        ? value
+        : m;
     const mods = kids(m)
       .filter((c) => MEMBER_MODIFIERS.has(c.type))
+      .filter((c) => c.type !== 'async' || asyncIsSignature(fnNode))
       .map((c) => normalize(c))
       .join(' ');
     if (
@@ -176,7 +193,6 @@ function classMembers(body: Node | null, className: string, exported: boolean): 
       });
     } else if (m.type === 'public_field_definition' || m.type === 'property_signature') {
       const typeAnn = normalize(field(m, 'type'));
-      const value = field(m, 'value');
       // An arrow-function property is a method in disguise.
       const isFn =
         value && (value.type === 'arrow_function' || value.type === 'function_expression');
