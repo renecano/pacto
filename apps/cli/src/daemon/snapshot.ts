@@ -136,13 +136,36 @@ export function snapshotKey(s: Snapshot): string {
   return JSON.stringify(s);
 }
 
-export function toReport(s: Snapshot, clientId: string, now = Date.now()): RadarReport {
+export function toReport(
+  s: Snapshot,
+  clientId: string,
+  agentId: string | null,
+  generatedAt: number,
+): RadarReport {
   return {
     clientId,
-    agentId: null,
+    agentId,
     branch: s.branch,
     baseCommit: s.baseCommit,
     files: s.files,
-    generatedAt: now,
+    generatedAt,
   };
+}
+
+/**
+ * `generatedAt` must strictly increase per working copy: the server ignores a
+ * report older than the one it holds. Wall-clock time can repeat within a
+ * millisecond or jump back, so each value is at least the previous plus one.
+ */
+export class MonotonicClock {
+  private last = 0;
+  constructor(private readonly clock: () => number = Date.now) {}
+  /** Never hand out a value at or below `floor` (e.g. what the server already holds). */
+  raiseFloor(floor: number): void {
+    if (floor > this.last) this.last = floor;
+  }
+  next(): number {
+    this.last = Math.max(this.clock(), this.last + 1);
+    return this.last;
+  }
 }

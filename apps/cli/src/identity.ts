@@ -98,6 +98,8 @@ export async function registerAgent(
     turnFiles: [],
     taskTitles: {},
     lastWarningAt: 0,
+    lastEditAt: 0,
+    lastEditClientId: null,
   };
 }
 

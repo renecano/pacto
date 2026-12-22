@@ -4,10 +4,16 @@ import type { Alert, Member, PactoEvent, RoomSnapshot } from '@pacto/protocol';
 import { createExtractor, type Extractor } from '@pacto/radar';
 import { clientFor, type ProjectContext } from '../project.js';
 import { agentName, inline, memberName, type Directory } from '../render.js';
-import { radarClientId } from '../store.js';
+import { attributedAgentId, radarClientId } from '../store.js';
 import { PactoConnection } from './connection.js';
 import { gitDir, ignoredPaths, isIgnoredSync } from './git.js';
-import { RadarSnapshotter, snapshotKey, toReport, type Snapshot } from './snapshot.js';
+import {
+  MonotonicClock,
+  RadarSnapshotter,
+  snapshotKey,
+  toReport,
+  type Snapshot,
+} from './snapshot.js';
 
 export interface DaemonOptions {
   project: ProjectContext;
@@ -75,6 +81,11 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
   let sentKey: string | null = null;
   let radarUnsupported = false;
   let refSeq = 0;
+  const generatedAt = new MonotonicClock();
+  /** Report ref → agent it was attributed to, until the server answers. */
+  const inFlight = new Map<string, string | null>();
+  /** Agents the server refused as authors (deleted, or another member's). */
+  const refusedAgents = new Set<string>();
   const shownAlerts = new Map<string, string>();
 
   // ---------------------------------------------------------------- output
@@ -180,13 +191,29 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
 
   // ------------------------------------------------------------- reporting
 
+  /** The agent whose edits this working copy holds, from the hooks' local records. */
+  function currentAgent(snap: Snapshot): string | null {
+    if (!me || snap.files.length === 0) return null;
+    return attributedAgentId(project.home, {
+      roomId: project.config.roomId,
+      server: project.server,
+      memberId: me.id,
+      clientId,
+      exclude: refusedAgents,
+    });
+  }
+
   function sendLatest(force = false): void {
     if (!latest || radarUnsupported || !conn.isReady) return;
-    const key = snapshotKey(latest);
+    const agentId = currentAgent(latest);
+    const key = `${agentId ?? '-'}|${snapshotKey(latest)}`;
     if (!force && key === sentKey) return;
     const ref = `r${++refSeq}`;
-    if (conn.send({ type: 'radar.report', ref, report: toReport(latest, clientId) })) {
+    const report = toReport(latest, clientId, agentId, generatedAt.next());
+    if (conn.send({ type: 'radar.report', ref, report })) {
       sentKey = key;
+      inFlight.set(ref, agentId);
+      if (inFlight.size > 64) inFlight.delete(inFlight.keys().next().value!);
     }
   }
 
@@ -203,20 +230,27 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
           : `Conectado a la room "${inline(frame.room.name)}" como ${inline(frame.member.name)}.`,
       );
       radarUnsupported = false;
+      // Read the room first: the server may hold a newer report of this working
+      // copy (a previous run with a clock ahead of ours) that would shadow ours.
       rest
         .call('state')
         .then((snap: RoomSnapshot) => {
           dir = { members: snap.members, agents: snap.agents };
+          const held = snap.workingSets.find((w) => w.clientId === clientId);
+          if (held) generatedAt.raiseFloor(held.generatedAt);
           for (const a of snap.alerts) if (involvesMe(a) && a.status === 'open') showAlert(a);
         })
-        .catch(() => undefined);
-      sendLatest(true);
+        .catch(() => undefined)
+        .finally(() => sendLatest(true));
     },
     onFrame: (frame) => {
       if (frame.type === 'event') onEvent(frame.event);
       else if (frame.type === 'radar.ack') {
+        inFlight.delete(frame.ref);
         for (const a of frame.alerts) if (a.status === 'open') showAlert(a);
       } else if (frame.type === 'error') {
+        const attributed = frame.ref !== undefined ? inFlight.get(frame.ref) : undefined;
+        if (frame.ref !== undefined) inFlight.delete(frame.ref);
         if (frame.code === 'unsupported') {
           if (!radarUnsupported) {
             log(
@@ -225,6 +259,11 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
           }
           radarUnsupported = true;
           sentKey = null;
+        } else if (frame.code === 'forbidden' && attributed) {
+          // The agent no longer exists on the server: report without it.
+          refusedAgents.add(attributed);
+          sentKey = null;
+          sendLatest();
         } else if (frame.ref) {
           log(
             `El servidor rechazó un reporte del radar (${inline(frame.code)}): ${inline(frame.message, 200)}`,

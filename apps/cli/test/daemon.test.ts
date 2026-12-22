@@ -7,11 +7,15 @@ import { PactoConnection } from '../src/daemon/connection.js';
 import { parseRawDiff, workingCopy } from '../src/daemon/git.js';
 import { startDaemon } from '../src/daemon/index.js';
 import { RadarSnapshotter } from '../src/daemon/snapshot.js';
+import { runHook } from '../src/hooks/index.js';
 import { loadProject } from '../src/project.js';
+import { loadSession } from '../src/store.js';
 import { fakeAlert, fakeRadarModule, newRadarRecorder } from './fakes.js';
 import {
+  fixture,
   git,
   gitInit,
+  hookDeps,
   rmrf,
   setupTeam,
   startTestServer,
@@ -242,6 +246,66 @@ describe('daemon end to end', () => {
     } finally {
       await daemon.stop();
       await server.stop();
+      rmrf(team.repo);
+      rmrf(team.home);
+    }
+  });
+
+  it('attributes the working set to the agent that edited it, with strictly increasing generatedAt', async () => {
+    const srv = await startTestServer({ modules: [fakeRadarModule(rec)] });
+    const team = await setupTeam(srv, { git: true });
+    write(team.repo, 'src/api/users.ts', 'export function getUser(id: string) {}\n');
+    git(team.repo, 'add', '.');
+    git(team.repo, 'commit', '-q', '-m', 'base');
+    const lines: string[] = [];
+    const daemon = await startDaemon({
+      project: loadProject(team.repo, team.env)!,
+      log: (l) => lines.push(l),
+      debounceMs: 50,
+      extractor,
+    });
+    const mine = () => rec.reports.filter((r) => r.clientId === daemon.clientId);
+    try {
+      await daemon.ready;
+      await waitFor(() => lines.some((l) => l.includes('Conectado')));
+
+      // A human edit with no agent session: no author.
+      write(team.repo, 'notes.md', '# notas\n');
+      await waitFor(() => mine().some((r) => r.files.some((f) => f.path === 'notes.md')));
+      expect(mine().at(-1)!.agentId).toBeNull();
+
+      // Claude Code edits through the hooks: the working set is now that agent's.
+      const session = 'sess-attrib-1';
+      const deps = hookDeps(team.env);
+      await runHook(
+        'session-start',
+        fixture('session-start.startup.json', { repo: team.repo, session }),
+        deps,
+      );
+      write(team.repo, 'src/api/users.ts', 'export function getUser(id: number) {}\n');
+      await runHook(
+        'post-tool-use',
+        fixture('post-tool-use.write.json', { repo: team.repo, session }),
+        deps,
+      );
+      const agentId = loadSession(team.home, team.roomId, session)!.agentId;
+      await waitFor(() => mine().some((r) => r.agentId === agentId));
+
+      // The server no longer knows that agent: the daemon reports without it.
+      rec.unknownAgents.add(agentId);
+      write(team.repo, 'todo.md', '- revisar\n');
+      await waitFor(() =>
+        mine().some(
+          (r) => r.agentId === null && r.files.some((f) => f.path === 'src/api/users.ts'),
+        ),
+      );
+
+      const stamps = mine().map((r) => r.generatedAt);
+      for (let i = 1; i < stamps.length; i++) expect(stamps[i]).toBeGreaterThan(stamps[i - 1]!);
+    } finally {
+      await daemon.stop();
+      await srv.stop();
+      rmrf(srv.dir);
       rmrf(team.repo);
       rmrf(team.home);
     }

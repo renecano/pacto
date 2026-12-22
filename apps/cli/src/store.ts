@@ -6,6 +6,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  readdirSync,
   renameSync,
   statSync,
   unlinkSync,
@@ -259,6 +260,10 @@ export const SessionRecord = z.object({
   taskTitles: z.record(z.string(), z.string()).default({}),
   /** When the last "server unreachable" warning was shown (rate limit). */
   lastWarningAt: z.number().default(0),
+  /** When this session last edited a file (PostToolUse), for radar attribution. */
+  lastEditAt: z.number().default(0),
+  /** Radar client id of the working copy that edit happened in. */
+  lastEditClientId: z.string().nullable().default(null),
 });
 export type SessionRecord = z.infer<typeof SessionRecord>;
 
@@ -283,6 +288,55 @@ export function saveSession(home: string, record: SessionRecord): void {
     sessionFile(home, record.roomId, record.sessionKey),
     `${JSON.stringify(record, null, 2)}\n`,
   );
+}
+
+/** Every readable session record of a room (unparseable files are skipped). */
+export function listSessions(home: string, roomId: string): SessionRecord[] {
+  const dir = join(home, 'sessions', roomId.replace(/[^A-Za-z0-9_-]/g, '_'));
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return [];
+  }
+  const out: SessionRecord[] = [];
+  for (const name of names) {
+    if (!name.endsWith('.json')) continue;
+    const parsed = SessionRecord.safeParse(readJson(join(dir, name)));
+    if (parsed.success) out.push(parsed.data);
+  }
+  return out;
+}
+
+/** Sessions older than this are not used to attribute a working copy. */
+export const ATTRIBUTION_WINDOW_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * The agent that most recently edited a file in this working copy, according
+ * to the local session records written by the PostToolUse hook. Null when no
+ * agent of this member edited here recently (a human editing by hand).
+ */
+export function attributedAgentId(
+  home: string,
+  q: {
+    roomId: string;
+    server: string;
+    memberId: string;
+    clientId: string;
+    exclude?: ReadonlySet<string>;
+    now?: number;
+  },
+): string | null {
+  const now = q.now ?? Date.now();
+  const server = normalizeServer(q.server);
+  let best: SessionRecord | null = null;
+  for (const s of listSessions(home, q.roomId)) {
+    if (s.lastEditClientId !== q.clientId || s.memberId !== q.memberId) continue;
+    if (normalizeServer(s.server) !== server || q.exclude?.has(s.agentId)) continue;
+    if (now - s.lastEditAt > ATTRIBUTION_WINDOW_MS) continue;
+    if (!best || s.lastEditAt > best.lastEditAt) best = s;
+  }
+  return best?.agentId ?? null;
 }
 
 /**

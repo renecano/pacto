@@ -1,5 +1,5 @@
 import { PactoApiError } from '@pacto/protocol';
-import { updateSession } from '../store.js';
+import { radarClientId, updateSession } from '../store.js';
 import { agentFor, hookProject, withAgentRetry, type HookDeps, type HookOutput } from './common.js';
 import { editTarget } from './edits.js';
 import { PostToolUseInput, isEditTool } from './input.js';
@@ -23,12 +23,17 @@ export async function postToolUse(raw: unknown, deps: HookDeps): Promise<HookOut
   if (!path) return null;
 
   const handle = await agentFor(deps, project, input.session_id);
-  // Record locally first, so the Stop summary is right even if the server is down.
+  // Record locally first, so the Stop summary is right even if the server is
+  // down. The working copy id lets the radar daemon attribute its working set
+  // to the agent that edited it last.
+  const clientId = radarClientId(project.home, project.repoRoot);
   updateSession(project.home, project.config.roomId, handle.session.sessionKey, (s) => ({
     ...s,
     turnFiles: s.turnFiles.includes(path)
       ? s.turnFiles
       : [...s.turnFiles, path].slice(-MAX_TURN_FILES),
+    lastEditAt: Date.now(),
+    lastEditClientId: clientId,
   }));
   try {
     await withAgentRetry(deps, handle, (client, s) =>

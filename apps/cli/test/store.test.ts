@@ -2,6 +2,8 @@ import { readdirSync, statSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  ATTRIBUTION_WINDOW_MS,
+  attributedAgentId,
   getMemberCredential,
   loadSession,
   pactoHome,
@@ -37,6 +39,8 @@ const session = (over: Partial<SessionRecord> = {}): SessionRecord => ({
   turnFiles: [],
   taskTitles: {},
   lastWarningAt: 0,
+  lastEditAt: 0,
+  lastEditClientId: null,
   ...over,
 });
 
@@ -124,5 +128,61 @@ describe('radarClientId', () => {
     expect(radarClientId(h, '/repos/app-2')).not.toBe(a);
     expect(a).toMatch(/^wc_[0-9a-f]{24}$/);
     expect(JSON.parse(readFileSync(join(h, 'clients.json'), 'utf8'))).toBeTypeOf('object');
+  });
+});
+
+describe('attributedAgentId', () => {
+  it('picks the session that edited this working copy last, for this member only', () => {
+    const h = home();
+    const now = 10 * ATTRIBUTION_WINDOW_MS;
+    const q = { roomId: 'room_1', server: 'http://x/', memberId: 'mem_1', clientId: 'wc_a', now };
+    expect(attributedAgentId(h, q)).toBeNull();
+
+    saveSession(
+      h,
+      session({
+        sessionKey: 's1',
+        agentId: 'agt_1',
+        lastEditAt: now - 5_000,
+        lastEditClientId: 'wc_a',
+      }),
+    );
+    saveSession(
+      h,
+      session({
+        sessionKey: 's2',
+        agentId: 'agt_2',
+        lastEditAt: now - 1_000,
+        lastEditClientId: 'wc_a',
+      }),
+    );
+    // Newer, but in another working copy, of another member, or too old to count.
+    saveSession(
+      h,
+      session({ sessionKey: 's3', agentId: 'agt_3', lastEditAt: now, lastEditClientId: 'wc_b' }),
+    );
+    saveSession(
+      h,
+      session({
+        sessionKey: 's4',
+        agentId: 'agt_4',
+        memberId: 'mem_2',
+        lastEditAt: now,
+        lastEditClientId: 'wc_a',
+      }),
+    );
+    saveSession(
+      h,
+      session({
+        sessionKey: 's5',
+        agentId: 'agt_5',
+        server: 'http://other',
+        lastEditAt: now,
+        lastEditClientId: 'wc_a',
+      }),
+    );
+    expect(attributedAgentId(h, q)).toBe('agt_2');
+    expect(attributedAgentId(h, { ...q, exclude: new Set(['agt_2']) })).toBe('agt_1');
+    expect(attributedAgentId(h, { ...q, now: now + ATTRIBUTION_WINDOW_MS })).toBeNull();
   });
 });

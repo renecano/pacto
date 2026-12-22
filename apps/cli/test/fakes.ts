@@ -18,16 +18,18 @@ import {
 } from '@pacto/protocol';
 import type { AuthCtx } from '@pacto/server/src/core.js';
 import { contracts, proposals } from '@pacto/server/src/db/schema.js';
-import { notFound } from '@pacto/server/src/errors.js';
+import { forbidden, notFound } from '@pacto/server/src/errors.js';
 import type { ServerModule } from '@pacto/server/src/server.js';
 
 export interface RadarRecorder {
   checks: { body: CheckEditRequest; auth: { memberId: string; agentId: string | null } }[];
   reports: RadarReport[];
   /** Programmable verdict for checkEdit. */
-  verdict: (req: CheckEditRequest) => CheckEditResponse;
+  verdict: (req: CheckEditRequest) => CheckEditResponse | Promise<CheckEditResponse>;
   /** Alerts returned in radar.ack. */
   alerts: (auth: AuthCtx) => Alert[];
+  /** Agent ids the server does not know (like B's check: the report is refused). */
+  unknownAgents: Set<string>;
 }
 
 export function newRadarRecorder(): RadarRecorder {
@@ -36,6 +38,7 @@ export function newRadarRecorder(): RadarRecorder {
     reports: [],
     verdict: () => ({ decision: 'allow', reasons: [] }),
     alerts: () => [],
+    unknownAgents: new Set(),
   };
 }
 
@@ -71,6 +74,9 @@ export function fakeAlert(auth: AuthCtx, overrides: Partial<Alert> = {}): Alert 
 export function fakeRadarModule(rec: RadarRecorder): ServerModule {
   return () => {
     const onReport = async (auth: AuthCtx, report: RadarReport) => {
+      if (report.agentId && rec.unknownAgents.has(report.agentId)) {
+        throw forbidden('the report names an agent that is not yours');
+      }
       rec.reports.push(RadarReport.parse(report));
       return rec.alerts(auth);
     };
@@ -81,7 +87,7 @@ export function fakeRadarModule(rec: RadarRecorder): ServerModule {
             body,
             auth: { memberId: auth.member.id, agentId: auth.agent?.id ?? null },
           });
-          return CheckEditResponse.parse(rec.verdict(body));
+          return CheckEditResponse.parse(await rec.verdict(body));
         },
         radarReport: async ({ auth, body }) => {
           const alerts = await onReport(auth, body);
