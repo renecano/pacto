@@ -83,17 +83,26 @@ export const SYMBOL_KIND_LABEL: Record<SymbolKind, string> = {
   namespace: 'namespace',
 };
 
+function duration(ms: number): string {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} h`;
+  return `${Math.floor(h / 24)} d`;
+}
+
 /** "hace 5 s", "hace 3 min"... relative to `now`. */
 export function relativeTime(at: number, now: number): string {
-  const s = Math.round((now - at) / 1000);
-  if (s < 5) return 'ahora';
-  if (s < 60) return `hace ${s} s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `hace ${m} min`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `hace ${h} h`;
-  const d = Math.floor(h / 24);
-  return `hace ${d} d`;
+  if (now - at < 5000) return 'ahora';
+  return `hace ${duration(now - at)}`;
+}
+
+/** "en 3 min" for a future instant; "ya" if it passed. */
+export function untilTime(at: number, now: number): string {
+  if (at - now < 1000) return 'ya';
+  return `en ${duration(at - now)}`;
 }
 
 const timeFormat = new Intl.DateTimeFormat('es', {

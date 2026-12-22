@@ -442,11 +442,13 @@ export function createRoomStore(options: RoomStoreOptions): RoomStore {
       return () => listeners.delete(listener);
     },
     start() {
-      if (started) return;
+      // Restartable: React StrictMode mounts, unmounts and mounts again.
+      if (started && !stopped) return;
       started = true;
       stopped = false;
-      set({ status: 'connecting' });
-      void loadSnapshot();
+      set({ status: 'connecting', attempt: 0, nextRetryAt: null, error: null });
+      if (state.snapshot) openSocket();
+      else void loadSnapshot();
     },
     stop() {
       stopped = true;

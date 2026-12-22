@@ -8,6 +8,6 @@
     "types": ["node"],
     "plugins": [{ "name": "next" }]
   },
-  "include": ["next-env.d.ts", "src", "app", "mock", "test", "test-export", "*.ts"],
+  "include": ["src", "app", "mock", "test", "test-export", "*.ts"],
   "exclude": ["node_modules", ".next", "out"]
 }

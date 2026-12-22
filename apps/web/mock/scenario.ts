@@ -7,7 +7,7 @@ import type {
   SymbolChange,
   Task,
 } from '@pacto/protocol';
-import { MockRoom, type Auth } from './engine';
+import { type MockRoom, type Auth } from './engine';
 
 /**
  * Scripted hackathon: Ana (front) and Beto (back) with three agents. The

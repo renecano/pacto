@@ -16,7 +16,7 @@ import {
   type RouteDef,
   type RouteName,
 } from '@pacto/protocol';
-import { MockError, MockRoom, type Auth } from './engine';
+import { MockError, type MockRoom, type Auth } from './engine';
 
 /**
  * Protocol-faithful HTTP + WebSocket server over a `MockRoom`. Routes come
