@@ -109,3 +109,66 @@ Registro de las decisiones importantes de Pacto. Cada una tiene contexto, opció
 **Elegida.** Cada petición con token de agente actualiza `lastSeenAt`. Si un agente no da señales en 5 minutos pasa a `idle` y en 30, a `offline`. Un barrido cada 30 s emite `agent.updated` en cada transición y libera los claims vencidos.
 
 **Alternativas.** Presencia por WebSocket (no aplica a hooks de corta vida); calcular el estado solo en el cliente (cada cliente lo vería distinto).
+
+## 14. Regla de aprobación de contratos
+
+**Contexto.** El contrato es lo que dos lados acordaron. Si una persona (o su agente) pudiera cambiarlo sola, el acuerdo no valdría nada; si todo cambio necesitara a todo el equipo, nadie lo actualizaría.
+
+**Elegida.** Un cambio es una propuesta sobre la versión vigente (`baseVersion`; si no coincide, `409 version_mismatch`). La aprueban los humanos de todos los consumidores, más el dueño cuando propone otro, y nunca el humano de quien propone (`requiredApprovers`). Los agentes no pueden revisar (`human_required`), quien no está en la lista tampoco, y nadie revisa dos veces. Con un rechazo, la propuesta queda rechazada; con todas las aprobaciones, el contrato sube de versión en la misma transacción, se guarda la versión con su autor y su propuesta, y las demás propuestas pendientes sobre la versión anterior quedan `superseded` (hay que volver a proponerlas). Si nadie más depende del contrato, la propuesta se aplica al instante. La lista de aprobadores se fija al crear la propuesta: es la que vio quien propuso.
+
+Avisos: cada aprobador recibe un mensaje directo de `system`; al aprobarse, todos reciben un broadcast de `system`; al rechazarse, quien propuso recibe un mensaje **del humano que rechazó**, con su motivo. Los mensajes de `system` nunca incluyen texto escrito por otros (el resumen de la propuesta o un comentario), porque los agentes los reciben con la confianza de Pacto (`trust="pacto"`) y eso permitiría colar instrucciones.
+
+Consumidores: el dueño fija la lista que quiera. Cualquier otro integrante puede agregarse o quitarse a sí mismo (y a sus agentes), nada más: declarar "dependo de esto" es lo que da voto en los cambios, así que no puede depender solo del dueño. El protocolo v1 no tiene un evento para cambios de metadatos, así que este cambio emite `contract.versioned` con `previousVersion === contract.version` y `proposalId: null`; la versión del contenido no se mueve.
+
+**Alternativas.** Aprobación por mayoría (deja fuera justo al consumidor que se rompe); solo el dueño aprueba (el contrato deja de ser un acuerdo); permitir que los agentes aprueben por delegación (contradice el principio de aprobación humana); recalcular los aprobadores al cambiar consumidores (la propuesta cambiaría de condiciones mientras se revisa).
+
+## 15. Validación de contratos y hashes comparables con el código
+
+**Contexto.** Un contrato `typescript` solo sirve para detectar choques si sus declaraciones se pueden comparar con lo que el daemon reporta del código, que son hashes de firma.
+
+**Elegida.** El servidor analiza los contratos `typescript` con el mismo extractor del radar (`@pacto/radar`, tree-sitter WASM) que usa el daemon, así que el hash de `export interface User {…}` en el contrato es idéntico al del código que lo implementa. Se rechaza contenido con errores de sintaxis o sin declaraciones. Las declaraciones son los símbolos de primer nivel, ordenadas por código de carácter (igual en cualquier máquina). Como en el radar, `async` es parte de la firma: un contrato para una función asíncrona se escribe `export async function getUser(id: string): Promise<User>;`. Los contratos `openapi`, `json-schema` y `event` deben ser JSON o YAML con una forma plausible (OpenAPI: objeto con `openapi` o `paths`; los otros dos: un objeto); el parser de YAML no ejecuta etiquetas y limita la expansión de alias. No declaran símbolos: el código no se puede comparar con ellos estructuralmente, y para eso está la regla de deriva (decisión 16).
+
+El bundle del servidor copia las gramáticas `.wasm` a `dist/grammars`, el servidor no arranca si no las puede cargar, y `pnpm --filter @pacto/server smoke` (en CI) levanta `dist/main.js` y comprueba que un contrato se analiza con los mismos hashes.
+
+**Alternativas.** El compilador de TypeScript en el servidor (hashes distintos a los del daemon: no serían comparables); comparar texto normalizado del contrato con el código (obligaría a sacar código de la laptop); validar OpenAPI contra el esquema oficial completo (más dependencias y rechazaría borradores que el equipo todavía está escribiendo).
+
+## 16. Reglas del radar y severidades
+
+**Contexto.** El radar cruza lo que cada copia de trabajo cambió sin commit con reservas, contratos, imports y tareas. Una alerta falsa cuesta tanto como una que falta: si el equipo aprende a ignorarlas, el radar no sirve.
+
+**Elegida.** Un motor puro (`apps/server/src/radar/engine.ts`) con seis reglas:
+
+| Regla                | Cuándo                                                                                                                                                                  | Severidad                                                  |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `claim_conflict`     | Un archivo o símbolo cambiado por X cae en una reserva activa de otro integrante Y.                                                                                     | `warning`; `critical` si cambia la firma de algo exportado |
+| `symbol_collision`   | Dos integrantes distintos cambian el mismo símbolo del mismo archivo.                                                                                                   | `critical` (casi seguro hay conflicto de merge)            |
+| `contract_violation` | Un cambio de firma deja un símbolo declarado en un contrato `typescript` con un hash distinto, o elimina la implementación.                                             | `critical`                                                 |
+| `contract_drift`     | Cambia la firma de código ligado a un contrato (`bindings`) que la regla anterior no puede juzgar (contratos no TS, o símbolos no declarados en archivos ligados).      | `warning`                                                  |
+| `dependency_break`   | X cambia la firma de un export que Y importa en un archivo que Y también tiene cambiado (imports relativos resueltos con extensiones TS/JS, `index.*` y `.js` → `.ts`). | `warning`                                                  |
+| `task_dependency`    | Una tarea reclamada, en curso o en revisión depende de otra que no está `done`.                                                                                         | `info`                                                     |
+
+Para no alertar en falso: los choques se juzgan sobre los símbolos más internos que cambiaron (editar `User.save` y `User.load` no choca aunque las dos cambien la clase `User`); un cambio solo de cuerpo no viola un contrato aunque el símbolo ya divergiera en el commit base (no lo causó esa copia de trabajo); sin `bindings.paths`, solo un símbolo exportado cuenta como implementación de un contrato (un homónimo privado no); con `bindings.paths`, solo cuentan los archivos dentro de esas rutas; agregar un export nuevo no es deriva ni rompe a quien importa; un mismo integrante con dos clientes nunca choca consigo mismo. Una reserva de ruta sí cubre archivos sin cambios de símbolos (CSS, JSON o un cambio de formato), porque igual chocan en git. Hay un test con los casos de falso positivo y verdadero positivo sobre código real (`apps/server/test/radar-precision.test.ts`).
+
+Las alertas se recalculan en la misma transacción que el cambio que las causa: al llegar un reporte del radar y, mediante un hook de escritura del núcleo, al cambiar tareas, reservas (incluido su vencimiento) o contratos. El texto de las alertas está en español y dice quién, qué archivo o símbolo y qué hacer; no incluye texto libre de otros agentes, salvo títulos de tareas entre comillas.
+
+**Alternativas.** Alertar por archivo compartido (muchísimos falsos positivos); análisis de tipos real para saber si un cambio rompe a quien importa (exige el código de las dos partes en un lugar, lo que viola la privacidad); bloquear en vez de avisar (decisión 11).
+
+**Límites conocidos.** Solo TS/JS. Los imports con alias (`@/lib/x`, `paths` de tsconfig) no se resuelven. Una copia de trabajo queda hasta que su daemon reporta otra vez (al hacer commit el reporte llega vacío); si un daemon desaparece sin reportar, sus cambios siguen contando hasta que vuelva.
+
+## 17. Fingerprints y reconciliación de alertas
+
+**Contexto.** El daemon reporta seguido. La misma situación no puede abrir dos alertas, una situación nueva debe abrir una nueva, y lo que un humano descartó no debe volver a aparecer mientras siga igual.
+
+**Elegida.** Cada alerta deseada tiene un `fingerprint` = tipo + identidades (reserva, contrato, integrante, tarea) + un digest SHA-256 de lo que la determina (rutas, símbolos, tipo de cambio y hashes de firma; la versión del contrato en las reglas de contratos). Se agrupa por sujeto e integrante (una alerta por reserva e infractor, por archivo en los choques, por contrato e integrante, por par que cambia/importa, por tarea), así diez archivos tocados en una reserva son una alerta, no diez. El protocolo no tiene `alert.updated`, así que si lo que se muestra cambia, cambia el fingerprint: la alerta vieja se resuelve sola (`resolvedBy: 'auto'`) y se abre una nueva. En `task_dependency` el fingerprint no incluye el estado de las dependencias, para no cambiar de alerta cada vez que una avanza.
+
+La reconciliación abre lo que falta (`alert.raised`), resuelve lo que ya no aplica (`alert.resolved`, actor `system`) y respeta los descartes: `resolveAlert` (solo humanos involucrados en la alerta o el dueño de la room) guarda el fingerprint en `alert_suppressions`, y esa fila se borra cuando la situación desaparece, así que si vuelve, vuelve a avisar. Si el humano deja una nota, se publica como mensaje suyo a la room. Un reporte idéntico al guardado no escribe nada ni emite `radar.updated`, y un reporte más viejo que el guardado (un reintento tardío) se ignora.
+
+**Alternativas.** Deduplicar por título (frágil y dependiente del idioma); actualizar alertas en el lugar (no hay evento en el protocolo v1 y rompería la idea de un log inmutable de hechos); suprimir para siempre lo descartado (escondería una recurrencia real).
+
+## 18. `checkEdit`: solo se bloquea una violación de contrato
+
+**Contexto.** El hook `PreToolUse` pregunta antes de cada edición. Bloquear de más frena al equipo; bloquear de menos deja pasar justo lo que el contrato quería evitar.
+
+**Elegida.** `deny` solo cuando la edición hace que un símbolo diverja de un contrato `typescript` aprobado: su nueva firma difiere de la declarada **y** la edición cambia la firma (símbolo nuevo o hash distinto al anterior). Editar el cuerpo de algo que ya divergía se permite, y una edición que vuelve a cumplir el contrato se permite siempre. Eliminar un símbolo declarado de un archivo ligado se bloquea; sin `bindings.paths` solo se avisa, porque la petición no trae el hash de lo eliminado y podría ser un homónimo. `warn` por reservas de otros, por choques con lo que otro integrante tiene cambiado en ese momento y por cambios de forma en código ligado a contratos no comparables. El mensaje le dice al agente qué hacer: proponer el cambio con la herramienta de Pacto y esperar la aprobación humana. La verificación es de solo lectura: no guarda nada sobre la edición.
+
+**Alternativas.** Bloquear también por reservas (decisión 11); avisar también en violaciones (el contrato dejaría de proteger); pedir al servidor el código para decidir (violaría la privacidad).
