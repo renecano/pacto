@@ -133,9 +133,10 @@ program
 program
   .command('mcp')
   .description('servidor MCP por stdio (lo lanza tu herramienta de IA, no tú)')
-  .action(async () => {
+  .option('--project <dir>', 'raíz del repo, si tu herramienta no lanza el servidor desde ahí')
+  .action(async (opts: { project?: string }) => {
     const env = process.env;
-    const project = loadProject(projectStartDir(env), env);
+    const project = loadProject(opts.project ?? projectStartDir(env), env);
     const server = createMcpServer({ project, env, timeoutMs: 10_000 });
     const transport = new StdioServerTransport();
     await server.connect(transport);

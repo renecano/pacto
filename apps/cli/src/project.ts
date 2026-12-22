@@ -56,9 +56,13 @@ export interface ProjectContext {
   member: MemberAuth | null;
 }
 
-/** Where the agent's project lives: Claude Code sets `CLAUDE_PROJECT_DIR` for hooks and MCP servers. */
+/**
+ * Where the agent's project lives: `PACTO_PROJECT_DIR` (explicit), else
+ * `CLAUDE_PROJECT_DIR` (set by Claude Code for hooks and MCP servers), else cwd.
+ */
 export function projectStartDir(env: NodeJS.ProcessEnv = process.env, cwd = process.cwd()): string {
-  return env.CLAUDE_PROJECT_DIR && env.CLAUDE_PROJECT_DIR.length > 0 ? env.CLAUDE_PROJECT_DIR : cwd;
+  for (const v of [env.PACTO_PROJECT_DIR, env.CLAUDE_PROJECT_DIR]) if (v && v.length > 0) return v;
+  return cwd;
 }
 
 /** Resolve the Pacto project for a directory. Null when the repo is not joined to a room. */
