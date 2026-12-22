@@ -139,6 +139,7 @@ export async function workingCopy(repoRoot: string): Promise<WorkingCopy> {
       await git(repoRoot, [
         'diff',
         '--raw',
+        '--no-abbrev',
         '-z',
         '-M',
         '--no-ext-diff',
