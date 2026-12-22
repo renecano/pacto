@@ -1,0 +1,53 @@
+.wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 440px;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.head h1 {
+  font-size: 18px;
+}
+.logo {
+  width: 28px;
+  height: 28px;
+}
+.lead {
+  margin: 0;
+  color: var(--text-dim);
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.help {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+.help li + li {
+  margin-top: 4px;
+}
+.privacy {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 12px;
+}

@@ -1,0 +1,15 @@
+{
+  "session_id": "${SESSION}",
+  "transcript_path": "/home/ana/.claude/projects/-home-ana-app/${SESSION}.jsonl",
+  "cwd": "${REPO}",
+  "permission_mode": "acceptEdits",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Edit",
+  "tool_input": {
+    "file_path": "${REPO}/src/api/users.ts",
+    "old_string": "export function getUser(id: string): Promise<User> {",
+    "new_string": "export function getUser(id: number): Promise<User> {",
+    "replace_all": false
+  },
+  "tool_use_id": "toolu_01EDITdef456"
+}

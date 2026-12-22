@@ -1,0 +1,64 @@
+{
+  "name": "pacto-agents",
+  "version": "0.1.0",
+  "description": "CLI de Pacto: coordina en tiempo real a los agentes de IA de tu equipo (Claude Code, Codex, Cursor). Hooks, servidor MCP y radar de conflictos antes de llegar a GitHub.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "pacto": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "keywords": [
+    "ai-agents",
+    "claude-code",
+    "mcp",
+    "codex",
+    "cursor",
+    "coordination",
+    "hackathon",
+    "contracts"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/renecano/pacto.git",
+    "directory": "apps/cli"
+  },
+  "homepage": "https://github.com/renecano/pacto#readme",
+  "bugs": "https://github.com/renecano/pacto/issues",
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "prepublishOnly": "pnpm run build",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "chokidar": "^6.0.1",
+    "commander": "^15.1.0",
+    "diff": "^9.0.0",
+    "picomatch": "^4.0.7",
+    "web-tree-sitter": "0.27.3",
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@pacto/protocol": "workspace:*",
+    "@pacto/radar": "workspace:*",
+    "@pacto/server": "workspace:*",
+    "@types/picomatch": "^4.0.3",
+    "@types/ws": "^8.18.2",
+    "@vitest/coverage-v8": "5.1.2",
+    "tree-sitter-javascript": "0.25.0",
+    "tree-sitter-typescript": "0.23.2",
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.16"
+  }
+}

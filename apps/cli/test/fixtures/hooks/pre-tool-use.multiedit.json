@@ -1,0 +1,19 @@
+{
+  "session_id": "${SESSION}",
+  "transcript_path": "/home/ana/.claude/projects/-home-ana-app/${SESSION}.jsonl",
+  "cwd": "${REPO}",
+  "permission_mode": "default",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "MultiEdit",
+  "tool_input": {
+    "file_path": "${REPO}/src/api/users.ts",
+    "edits": [
+      { "old_string": "id: string", "new_string": "id: number", "replace_all": true },
+      {
+        "old_string": "export function listUsers()",
+        "new_string": "export function listUsers(limit: number)"
+      }
+    ]
+  },
+  "tool_use_id": "toolu_01MULTIghi789"
+}

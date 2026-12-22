@@ -89,12 +89,21 @@ export class Writer {
 }
 
 /**
+ * Runs at the end of every write transaction, before commit, with the writer
+ * that holds the events emitted so far. Hooks keep derived state (radar
+ * alerts) consistent with the change in the same transaction; what they emit
+ * is committed and published together with it.
+ */
+export type WriteHook = (w: Writer) => Promise<void>;
+
+/**
  * Serializes writes (SQLite has a single writer anyway) so that event seqs are
  * gap-free and every state change commits atomically with its event.
  * Events are published to subscribers only after the commit succeeds.
  */
 export class Core {
   private tail: Promise<void> = Promise.resolve();
+  private readonly hooks: WriteHook[] = [];
 
   constructor(
     readonly db: Db,
@@ -114,12 +123,19 @@ export class Core {
     }
   }
 
+  /** Register a hook that runs at the end of every write transaction. */
+  addWriteHook(hook: WriteHook): void {
+    this.hooks.push(hook);
+  }
+
   write<T>(roomId: string, actor: ActorRef, fn: (w: Writer) => Promise<T>): Promise<T> {
     return this.exclusive(async () => {
       let writer!: Writer;
       const result = await this.db.transaction(async (tx) => {
         writer = new Writer(tx, roomId, actor, this.clock());
-        return fn(writer);
+        const out = await fn(writer);
+        for (const hook of this.hooks) await hook(writer);
+        return out;
       });
       this.bus.publish(roomId, writer.events);
       return result;

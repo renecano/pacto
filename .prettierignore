@@ -4,3 +4,4 @@ pnpm-lock.yaml
 **/.next/
 **/dist/
 bench/results/
+**/next-env.d.ts
