@@ -806,6 +806,16 @@ describe('fingerprints', () => {
     expect(a.length).toBeGreaterThanOrEqual(4);
   });
 
+  it('stay stable while both sides keep editing bodies (no alert churn on every save)', () => {
+    const before = crossCheck(base());
+    const s = base();
+    // Body-only edits keep the signature hash; only the (unsent) body changed.
+    s.workingSets[1]!.files[0]!.symbols[0]!.signatureChanged = false;
+    const after = crossCheck(s);
+    const collision = (xs: DesiredAlert[]) => ofKind(xs, 'symbol_collision')[0]!.fingerprint;
+    expect(collision(after)).toBe(collision(before));
+  });
+
   it('change when the change itself changes (a new signature is a new alert)', () => {
     const before = crossCheck(base());
     const s = base();
