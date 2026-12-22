@@ -30,6 +30,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (production && databaseUrl.startsWith('libsql://') && !env.DATABASE_AUTH_TOKEN) {
     throw new Error('DATABASE_AUTH_TOKEN is required for a remote libSQL/Turso database');
   }
+  // Hosts with ephemeral disks (Fly.io) set this so a missing secret fails the
+  // deploy instead of silently keeping the room in a file that a redeploy wipes.
+  if (env.PACTO_REQUIRE_REMOTE_DB === '1' && !/^(libsql|https?|wss?):\/\//.test(databaseUrl)) {
+    throw new Error(
+      'PACTO_REQUIRE_REMOTE_DB=1: DATABASE_URL must be a remote libSQL/Turso URL (libsql://…), not a local file',
+    );
+  }
   const staticDir =
     env.PACTO_STATIC_DIR === 'none' ? null : (env.PACTO_STATIC_DIR ?? findStaticDir());
   return {

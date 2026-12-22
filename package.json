@@ -11,7 +11,8 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "pnpm -r run typecheck",
-    "test": "pnpm -r run test"
+    "test": "pnpm -r run test",
+    "e2e": "pnpm --filter @pacto/e2e e2e"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -46,7 +46,7 @@ describe('createContract', () => {
         name: 'users-api',
         kind: 'typescript',
         description: 'Forma de los usuarios',
-        content: `${V1}export async function getUser(id: string): Promise<User>;\n`,
+        content: `${V1}export function getUser(id: string): Promise<User>;\n`,
         consumers: [{ memberId: t.betoId, agentId: t.betoAgentId }],
         bindings: { paths: ['src/api/**', 'src/api/**'], symbols: ['User'] },
       },
@@ -63,7 +63,7 @@ describe('createContract', () => {
     });
     // The very hashes the daemon computes for the same declarations.
     expect(c.declarations).toEqual(
-      await declarationsOf(`${V1}export async function getUser(id: string): Promise<User>;\n`),
+      await declarationsOf(`${V1}export function getUser(id: string): Promise<User>;\n`),
     );
     expect(c.declarations.find((d) => d.name === 'User')).toEqual({
       name: 'User',

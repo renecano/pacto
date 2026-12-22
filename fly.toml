@@ -1,0 +1,43 @@
+# Fly.io app for the Pacto server (API + WebSocket + dashboard).
+# Create it with `fly launch --no-deploy --copy-config --name <your-app>` and set
+# the secrets DATABASE_URL and DATABASE_AUTH_TOKEN (Turso) before deploying.
+# ONE machine only: rooms fan out events from memory (docs/decisions.md), so
+# deploys use --ha=false and the app must not be scaled past one machine.
+app = "pacto"
+# One of the six regions Fly keeps after its 2027 consolidation (qro/gdl are
+# deprecated); close to Turso's AWS us-east-1 location.
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "8080"
+  HOST = "0.0.0.0"
+  # The machine disk is ephemeral: refuse to start without the Turso secrets.
+  PACTO_REQUIRE_REMOTE_DB = "1"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # WebSocket clients keep the machine busy; idle machines stop to save cost.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 500
+    hard_limit = 1000
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/api/health"
+    timeout = "3s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

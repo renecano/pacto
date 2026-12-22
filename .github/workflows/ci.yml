@@ -42,3 +42,51 @@ jobs:
         run: pnpm build
       - name: Smoke test the server bundle
         run: pnpm --filter @pacto/server smoke
+      - name: End to end (two clients, CLI installed from the npm tarball)
+        run: pnpm e2e
+      - name: Keep e2e timings
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: e2e-${{ matrix.os }}-node${{ matrix.node }}
+          path: tests/e2e/.results/
+          if-no-files-found: ignore
+
+  docker:
+    name: docker image / e2e against the container
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Build the production image
+        run: docker build -t pacto:ci .
+      - name: Run it as in production, on a mounted data volume
+        run: |
+          mkdir -p "$RUNNER_TEMP/pacto-data" && chmod 777 "$RUNNER_TEMP/pacto-data"
+          docker run -d --name pacto -p 8080:8080 -v "$RUNNER_TEMP/pacto-data:/data" pacto:ci
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8080/api/health && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8080/ | grep -q '<title>Pacto'
+          test "$(docker exec pacto id -un)" = node
+      - name: Refuses a local database where disks are ephemeral
+        run: |
+          if timeout 30 docker run --rm -e PACTO_REQUIRE_REMOTE_DB=1 pacto:ci; then
+            echo "expected the container to refuse a file database" && exit 1
+          fi
+      - run: pnpm install --frozen-lockfile
+      - name: Build the CLI
+        run: pnpm --filter pacto-agents build
+      - name: End to end against the container
+        run: pnpm e2e
+        env:
+          PACTO_E2E_SERVER_URL: http://127.0.0.1:8080
+          PACTO_E2E_DB_FILE: ${{ runner.temp }}/pacto-data/pacto.db
+      - name: Container logs
+        if: always()
+        run: docker logs pacto

@@ -378,6 +378,15 @@ importers:
         specifier: 0.27.3
         version: 0.27.3
 
+  tests/e2e:
+    dependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.3
+        version: 1.32.3(zod@4.6.7)
+      '@pacto/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+
 packages:
 
   '@adobe/css-tools@4.5.0':

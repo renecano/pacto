@@ -195,6 +195,49 @@ describe('signature hashes', () => {
     differ('export enum E { A, B }', 'export enum E { B, A }', 'E');
   });
 
+  it('count async only when the return type is inferred', () => {
+    // A contract cannot write `async` in a declaration (TS1040), and with an
+    // explicit return type it does not change what callers get.
+    same(
+      'export async function getUser(id: string): Promise<User> { return db.get(id) }',
+      'export function getUser(id: string): Promise<User>;',
+      'getUser',
+    );
+    same(
+      'export const f = async (id: string): Promise<U> => g(id);',
+      'export const f = (id: string): Promise<U> => g(id);',
+      'f',
+    );
+    same(
+      'export class S { async get(id: string): Promise<U> { return g(id) } }',
+      'export class S { get(id: string): Promise<U> { return h(id) } }',
+      'S.get',
+    );
+    same(
+      'export class S { get = async (id: string): Promise<U> => g(id) }',
+      'export class S { get = (id: string): Promise<U> => g(id) }',
+      'S.get',
+    );
+    // Inferred return type: async turns T into Promise<T> for every caller.
+    differ(
+      'export async function f(a: string) { return 1 }',
+      'export function f(a: string) { return 1 }',
+      'f',
+    );
+    differ('export const f = async () => 1;', 'export const f = () => 1;', 'f');
+    differ(
+      'export class S { async get() { return 1 } }',
+      'export class S { get() { return 1 } }',
+      'S.get',
+    );
+    // Generators always change the type.
+    differ(
+      'export function* f(): Iterable<number> {}',
+      'export function f(): Iterable<number> {}',
+      'f',
+    );
+  });
+
   it('do not change when only the body changes', () => {
     const a = syms('export function f(a: string): number { return 1 }').f!;
     const b = syms('export function f(a: string): number { return 2 + a.length }').f!;

@@ -5,3 +5,4 @@ pnpm-lock.yaml
 **/dist/
 bench/results/
 **/next-env.d.ts
+tests/e2e/.results
