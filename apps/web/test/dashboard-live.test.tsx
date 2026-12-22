@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
+import { App } from '../src/components/App';
 import { Dashboard } from '../src/components/Dashboard';
 import type { WebSocketLike } from '../src/lib/store';
 import { MockRoom } from '../mock/engine';
@@ -135,5 +136,27 @@ describe('dashboard against the mock server', () => {
       await screen.findByTestId('unauthorized-signout', undefined, { timeout: 10_000 }),
     );
     expect(signedOut).toBe(true);
+  }, 30_000);
+
+  it('boots the App from a #token= link using the global WebSocket', async () => {
+    // jsdom has no usable WebSocket; the global one is played by `ws`, so this
+    // covers the store's default factory (`new WebSocket(url)`).
+    vi.stubGlobal('WebSocket', WebSocket);
+    window.history.replaceState(
+      null,
+      '',
+      `/#/alerts&token=${cast.tokens.ana}&server=${encodeURIComponent(server!.url)}`,
+    );
+    render(<App />);
+    await screen.findByTestId('dashboard', undefined, { timeout: 10_000 });
+    expect(window.location.href).not.toContain(cast.tokens.ana);
+    expect(screen.getByTestId('view-alerts')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId('connection-status')).toHaveAttribute('data-status', 'live'),
+    );
+    fireEvent.click(screen.getByTestId('signout'));
+    expect(await screen.findByTestId('connect-screen')).toBeInTheDocument();
+    expect(localStorage.length).toBe(0);
+    vi.unstubAllGlobals();
   }, 30_000);
 });

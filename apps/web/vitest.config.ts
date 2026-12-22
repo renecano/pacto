@@ -9,5 +9,11 @@ export default defineConfig({
     testTimeout: 20_000,
     hookTimeout: 20_000,
     css: { modules: { classNameStrategy: 'non-scoped' } },
+    coverage: {
+      provider: 'v8',
+      include: ['src/**', 'mock/**'],
+      exclude: ['mock/main.ts', 'src/env.d.ts'],
+      reporter: ['text-summary', 'text'],
+    },
   },
 });
