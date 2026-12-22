@@ -355,29 +355,36 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
   }
 
   const watchers: FSWatcher[] = [];
-  const tree = watch(repoRoot, { ignored, ignoreInitial: true, persistent: true });
+  const watching: Promise<void>[] = [];
+  // Listen for `ready` as soon as a watcher exists: chokidar may finish its
+  // initial crawl while this function is still awaiting something else.
+  const track = (w: FSWatcher) => {
+    watching.push(new Promise<void>((resolve) => w.once('ready', () => resolve())));
+    watchers.push(w);
+    return w;
+  };
+  const tree = track(watch(repoRoot, { ignored, ignoreInitial: true, persistent: true }));
   tree.on('all', (_event, path) => {
     if (path.endsWith('.gitignore')) void refreshIgnored().then(schedule);
     else schedule();
   });
   tree.on('error', (err) => log(`Error del observador de archivos: ${inline(String(err), 200)}`));
-  watchers.push(tree);
   const gd = await gitDir(repoRoot);
   if (gd) {
     // Commits, checkouts and staging change the working set without touching files.
-    const meta = watch([join(gd, 'HEAD'), join(gd, 'index')], {
-      ignoreInitial: true,
-      persistent: true,
-    });
+    const meta = track(
+      watch([join(gd, 'HEAD'), join(gd, 'index')], { ignoreInitial: true, persistent: true }),
+    );
     meta.on('all', schedule);
-    watchers.push(meta);
   }
 
   const rescan = setInterval(() => void scan(), opts.rescanMs ?? 60_000);
   rescan.unref();
 
   conn.start();
-  const ready = scan();
+  // Ready means watching and scanned: an edit made right after `ready` must
+  // never fall into the gap before chokidar finishes its initial crawl.
+  const ready = Promise.all(watching).then(() => scan());
 
   return {
     ready,

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   LIMITS,
   PactoApiError,
@@ -167,7 +168,9 @@ export async function preToolUse(raw: unknown, deps: HookDeps): Promise<HookOutp
 
   let request: CheckEditRequest = { path, symbols: [] };
   if (languageForPath(path)) {
-    const before = await readIfExists(filePath);
+    // Read through the normalized repo path, not the raw tool path: the tool
+    // may send Windows backslashes or a symlinked spelling of the repo root.
+    const before = await readIfExists(join(project.repoRoot, ...path.split('/')));
     const after = contentAfter(input.tool_name, input.tool_input, before);
     if (after !== null && after.length <= MAX_READ_BYTES) {
       const extractor = await deps.extractor();
