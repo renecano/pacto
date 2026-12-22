@@ -237,6 +237,7 @@
   }
   .sidebar {
     position: static;
+    align-self: stretch;
     flex-direction: row;
     width: auto;
     height: auto;
