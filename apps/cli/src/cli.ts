@@ -20,28 +20,42 @@ async function readStdin(): Promise<string> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-/** Write and exit only after stdout drained (pipes on Windows are async). */
+/**
+ * End a hook run. We do NOT call process.exit(): on Windows, exiting while V8
+ * still has background WebAssembly compile jobs (tree-sitter) aborts the
+ * process in libuv (`!(handle->flags & UV_HANDLE_CLOSING)`). Letting the
+ * event loop drain is clean and fast because every timer we own is unref'd.
+ */
 function finish(text: string | null, code = 0): void {
-  if (text === null) process.exit(code);
-  process.stdout.write(text, () => process.exit(code));
+  process.exitCode = code;
+  if (text !== null) process.stdout.write(text);
 }
 
-function fail(err: unknown): never {
+/**
+ * Let the event loop drain (see finish) and only force the exit if something
+ * still holds it after a grace period.
+ */
+function exitSoon(code: number): void {
+  process.exitCode = code;
+  setTimeout(() => process.exit(code), 3_000).unref();
+}
+
+function fail(err: unknown): void {
   if (err instanceof UserError) {
     if (err.message)
       (err.exitCode === 0 ? out : (s: string) => process.stderr.write(`${s}\n`))(err.message);
-    process.exit(err.exitCode);
+    return exitSoon(err.exitCode);
   }
   if (err instanceof PactoApiError && err.code === 'network') {
     process.stderr.write(`No pude contactar al servidor de Pacto: ${redactTokens(err.message)}\n`);
-    process.exit(1);
+    return exitSoon(1);
   }
   const msg = err instanceof Error ? err.message : String(err);
   process.stderr.write(`Error: ${redactTokens(msg)}\n`);
   if (process.env.PACTO_DEBUG && err instanceof Error && err.stack) {
     process.stderr.write(`${redactTokens(err.stack)}\n`);
   }
-  process.exit(1);
+  exitSoon(1);
 }
 
 const program = new Command();
@@ -126,7 +140,7 @@ program
     const transport = new StdioServerTransport();
     await server.connect(transport);
     const shutdown = () => {
-      void server.close().finally(() => process.exit(0));
+      void server.close().finally(() => exitSoon(0));
     };
     process.on('SIGINT', shutdown);
     process.on('SIGTERM', shutdown);
@@ -149,7 +163,7 @@ program
       log: out,
       debounceMs,
       onFatal: () => {
-        void daemon.stop().finally(() => process.exit(1));
+        void daemon.stop().finally(() => exitSoon(1));
       },
     });
     let stopping = false;
@@ -158,8 +172,8 @@ program
       stopping = true;
       out(`${sig}: cerrando el radar…`);
       daemon.stop().then(
-        () => process.exit(0),
-        () => process.exit(1),
+        () => exitSoon(0),
+        () => exitSoon(1),
       );
     };
     process.on('SIGINT', () => stop('SIGINT'));
