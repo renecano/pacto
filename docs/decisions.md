@@ -109,3 +109,37 @@ Registro de las decisiones importantes de Pacto. Cada una tiene contexto, opció
 **Elegida.** Cada petición con token de agente actualiza `lastSeenAt`. Si un agente no da señales en 5 minutos pasa a `idle` y en 30, a `offline`. Un barrido cada 30 s emite `agent.updated` en cada transición y libera los claims vencidos.
 
 **Alternativas.** Presencia por WebSocket (no aplica a hooks de corta vida); calcular el estado solo en el cliente (cada cliente lo vería distinto).
+
+## 19. Secretos locales fuera del repo, en la carpeta de configuración del usuario
+
+**Contexto.** El CLI necesita el token del humano (para registrar agentes) y un token por sesión de agente, más cursores de lectura por sesión. El repo es compartido y a menudo público: ningún token puede vivir en él.
+
+**Elegida.** `.pacto/config.json` en el repo solo tiene `server`, `roomId` y `roomName`. Los secretos viven en `PACTO_HOME` o, si no está definida, en `%APPDATA%\pacto` (Windows) o `$XDG_CONFIG_HOME/pacto` / `~/.config/pacto`: `credentials.json` con el token de miembro por (servidor, room), un archivo por sesión de agente en `sessions/<roomId>/<sha256(sesión)>.json` (token del agente, cursores del inbox y de eventos, archivos del turno) y `clients.json` con el id estable del radar por copia de trabajo. Se escriben de forma atómica (archivo temporal + rename) con modo 0600 en POSIX, y los ciclos de lectura-modificación-escritura toman un archivo de bloqueo, porque varios hooks de la misma sesión pueden correr en paralelo. `PACTO_SERVER` y `PACTO_TOKEN` permiten usarlo en CI sin archivo.
+
+**Alternativas.** El llavero del sistema operativo (dependencia nativa por plataforma y sin soporte homogéneo en Windows/Linux sin escritorio); un archivo dentro del repo ignorado por git (un `git add -f` o un `.gitignore` roto lo publica); variables de entorno solamente (no sirven para tokens por sesión creados al vuelo).
+
+**Límite conocido.** Igual que en la decisión 6: un agente con acceso a tu disco podría leer `credentials.json`. Pacto solo entrega tokens de agente a los procesos de agente; no protege contra un agente decidido a leer tus archivos.
+
+## 20. Identidad del agente en el servidor MCP mediante `updatedInput`
+
+**Contexto.** Claude Code lanza un proceso MCP por sesión, pero ese proceso no recibe el `session_id`. Sin él, todas las sesiones del mismo humano en el mismo repo se verían como un solo agente.
+
+**Elegida.** Un hook `PreToolUse` con matcher `mcp__pacto__.*` devuelve `hookSpecificOutput.updatedInput` = la entrada original + `session_id` (Claude Code reemplaza la entrada entera, por eso se copia). Todas las herramientas aceptan un `session_id` opcional que selecciona el token de agente de esa sesión del almacén local, y lo registra si hace falta. El hook no devuelve `permissionDecision`, para no saltarse los permisos del usuario. Sin `session_id` (Codex, Cursor, sin hooks), el servidor registra una sola vez su propio agente con `PACTO_AGENT_LABEL`/`PACTO_AGENT_TOOL` y lo guarda con una clave estable por configuración del cliente. Detalle en [integrations.md](integrations.md).
+
+**Alternativas.** Leer el transcript o variables del proceso padre (frágil y no documentado); un agente por proceso MCP (pierde la relación con la sesión y los cursores de los hooks); pedirle al modelo que pase su id (no lo conoce y podría inventarlo).
+
+## 21. Hooks que fallan abiertos
+
+**Contexto.** Los hooks corren en el camino crítico de cada edición y de cada mensaje. Si el servidor está caído o lento, o llega un payload inesperado, un hook que bloquee o se cuelgue arruina la sesión de trabajo.
+
+**Elegida.** Cada petición tiene un límite de 2,5 s y el hook completo, de 8 s (los `timeout` de Claude Code, 5–15 s, quedan como red de seguridad). Ante cualquier fallo el proceso sale con código 0 y, como mucho, un `systemMessage` corto en español, limitado a uno cada 10 minutos por sesión (en `SessionStart` siempre se muestra). Un payload que no se entiende no produce salida. Una ruta ausente en el servidor (404 de `checkEdit`) se trata como "radar no disponible", sin ruido. Ningún mensaje lleva tokens ni trazas (`PACTO_DEBUG` las muestra en stderr, sin tokens). El único bloqueo deliberado es `deny` por contrato roto. En Windows el proceso termina dejando vaciar el event loop en lugar de `process.exit()`, que aborta si V8 aún compila el WASM de tree-sitter en segundo plano.
+
+**Alternativas.** Fallar cerrado (más estricto, pero convierte un corte de red en un equipo parado); reintentos largos (más latencia en cada edición); un proceso residente al que los hooks hablen por IPC (más rápido, pero otro proceso que instalar y vigilar).
+
+## 22. El resumen de `Stop` se arma solo con metadatos
+
+**Contexto.** Al terminar un turno conviene contarle al equipo qué hizo el agente. Claude Code ofrece `last_assistant_message`, pero ese texto suele incluir fragmentos de código, y la regla de privacidad es que de la laptop solo salen símbolos y metadatos.
+
+**Elegida.** El hook `Stop` publica `reportProgress` con un resumen generado localmente: los archivos editados en el turno (registrados por `PostToolUse`, máximo 8 nombrados) y el título de la tarea actual. Nunca lee `last_assistant_message`. Si el envío falla, el registro del turno se conserva para el siguiente. Con `stop_hook_active` no hace nada.
+
+**Alternativas.** Mandar `last_assistant_message` recortado (filtra código); pedirle al modelo un resumen sin código (no verificable y gasta tokens); no informar progreso (el dashboard pierde la señal de avance).
