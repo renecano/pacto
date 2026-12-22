@@ -374,7 +374,7 @@ describe('PreToolUse', () => {
     expect(h.additionalContext).toContain('Las reservas avisan, no bloquean');
     // Server text (names, patterns, titles written by people) arrives framed, and cannot close the frame.
     expect(h.additionalContext).toContain('source="system"');
-    expect(h.additionalContext.match(/<\/pacto-info>/g)).toHaveLength(1);
+    expect(h.additionalContext!.match(/<\/pacto-info>/g)).toHaveLength(1);
     expect(out?.systemMessage).toContain('Pacto: aviso en src/api/users.ts');
   });
 
