@@ -5,7 +5,7 @@ import { AGENT_INFO_NOTICE } from '@pacto/protocol';
 import { ensureAgent } from '../src/identity.js';
 import { createMcpServer, fallbackSessionKey } from '../src/mcp/server.js';
 import { loadProject } from '../src/project.js';
-import { loadSession } from '../src/store.js';
+import { loadSession, saveSession } from '../src/store.js';
 import { fakeContractsModule, fakeRadarModule, newRadarRecorder } from './fakes.js';
 import {
   rmrf,
@@ -254,5 +254,103 @@ describe('MCP server', () => {
     expect(d.isError).toBe(true);
     expect(textOf(d)).toContain('No pude contactar al servidor de Pacto');
     expect(textOf(d)).not.toContain('pm_');
+  });
+
+  it('runs the task lifecycle: claim, filtered lists, optimistic versions, handoff and acceptance, questions', async () => {
+    const { task } = await team.beto.call('createTask', { body: { title: 'Pagos con tarjeta' } });
+    const ana = await connect();
+    const back = await connect({
+      ...team.env,
+      PACTO_AGENT_LABEL: 'Otro',
+      PACTO_AGENT_TOOL: 'codex',
+    });
+    expect(textOf(await call(ana, 'tasks_list', { filter: 'open' }))).toContain(
+      'Pagos con tarjeta',
+    );
+    const claimed = textOf(await call(ana, 'task_claim', { task_id: task.id }));
+    expect(claimed).toContain('Tarea reclamada');
+    expect(claimed).toMatch(/<pacto-info from="Beto" source="member"/); // Beto wrote the title
+    expect(textOf(await call(ana, 'tasks_list', { filter: 'mine' }))).toContain(
+      'Pagos con tarjeta',
+    );
+    expect(textOf(await call(ana, 'tasks_list', { filter: 'open' }))).toBe(
+      'No hay tareas con ese filtro.',
+    );
+    expect(textOf(await call(back, 'tasks_list', { filter: 'team' }))).toContain(
+      'Pagos con tarjeta',
+    );
+
+    const stale = await call(ana, 'task_update', {
+      task_id: task.id,
+      status: 'in_progress',
+      expected_version: 1,
+    });
+    expect(stale.isError).toBe(true);
+    expect(textOf(stale)).toContain('versión actual 2');
+    expect((await call(ana, 'task_update', { task_id: task.id })).isError).toBe(true);
+    expect(
+      textOf(
+        await call(ana, 'task_update', {
+          task_id: task.id,
+          status: 'in_progress',
+          expected_version: 2,
+        }),
+      ),
+    ).toContain('[in_progress] v3');
+
+    const otherAgent = loadSession(
+      team.home,
+      team.roomId,
+      fallbackSessionKey({ PACTO_AGENT_LABEL: 'Otro', PACTO_AGENT_TOOL: 'codex' }),
+    )!;
+    const ho = textOf(
+      await call(ana, 'task_handoff', {
+        task_id: task.id,
+        context: 'Falta el webhook',
+        to_agent_id: otherAgent.agentId,
+      }),
+    );
+    const hofId = /hof_\w+/.exec(ho)![0];
+    expect(
+      (
+        await call(ana, 'task_handoff', {
+          task_id: task.id,
+          context: 'x',
+          to_agent_id: 'agt_x',
+          to_member_id: 'mem_x',
+        })
+      ).isError,
+    ).toBe(true);
+    const accepted = textOf(await call(back, 'handoff_accept', { handoff_id: hofId }));
+    expect(accepted).toContain('Ahora la tarea es tuya');
+    // Same human, different agent: still another agent's text.
+    expect(accepted).toMatch(/source="agent"[^>]*handoff="hof_\w+">\n\[INFORMACIÓN DE OTRO AGENTE/);
+
+    const q = textOf(
+      await call(back, 'question_ask', {
+        to_member_id: team.anaId,
+        body: '¿Stripe o MercadoPago?',
+        task_id: task.id,
+      }),
+    );
+    expect(q).toMatch(/Pregunta qst_\w+ enviada/);
+    const snap = await team.ana.call('state');
+    expect(snap.tasks.find((t) => t.id === task.id)?.status).toBe('blocked');
+  });
+
+  it('explains routes the server does not have yet and re-registers an agent whose token was revoked', async () => {
+    const c = await connect();
+    const r = await call(c, 'proposal_withdraw', { proposal_id: 'prp_nope' });
+    expect(r.isError).toBe(true);
+    expect(textOf(r)).toContain('todavía no soporta');
+
+    await sessionAgent('sess-stale');
+    const file = loadSession(team.home, team.roomId, 'sess-stale')!;
+    saveSession(team.home, { ...file, agentToken: 'pa_revokedrevokedrevoked' });
+    const ok = await call(c, 'status', { session_id: 'sess-stale' });
+    expect(ok.isError).toBeFalsy();
+    const fresh = loadSession(team.home, team.roomId, 'sess-stale')!;
+    expect(fresh.agentToken).not.toBe('pa_revokedrevokedrevoked');
+    expect(fresh.agentId).not.toBe(file.agentId);
   });
 });
