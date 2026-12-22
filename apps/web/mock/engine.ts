@@ -915,9 +915,12 @@ export class MockRoom {
         },
       );
     }
-    const approvers = [...new Set(contract.consumers.map((c) => c.memberId))].filter(
-      (m) => m !== auth.member.id,
-    );
+    // Same rule as the real server: the members behind every consumer, plus
+    // the owner when someone else proposes, minus the proposer's own member.
+    const approverSet = new Set(contract.consumers.map((c) => c.memberId));
+    if (contract.ownerMemberId !== auth.member.id) approverSet.add(contract.ownerMemberId);
+    approverSet.delete(auth.member.id);
+    const approvers = [...approverSet];
     const proposal: Proposal = {
       id: newId('proposal'),
       roomId: this.roomId,

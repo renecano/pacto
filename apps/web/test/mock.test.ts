@@ -204,6 +204,39 @@ describe('mock scenario', () => {
   });
 });
 
+describe('mock contract semantics match the real server', () => {
+  it('asks the owner too when someone else proposes a change', () => {
+    const { room, cast } = setup();
+    const ana = room.authFor(cast.ana.id);
+    const checkout = room.state.contracts.find((c) => c.id === cast.contracts.checkout)!;
+    expect(checkout.ownerMemberId).toBe(cast.beto.id);
+    const { proposal } = room.proposeChange(ana, checkout.id, {
+      baseVersion: checkout.version,
+      content: checkout.content + '\n',
+      summary: 'Un salto de línea',
+    });
+    expect(proposal.requiredApprovers).toContain(cast.beto.id);
+    expect(proposal.requiredApprovers).not.toContain(cast.ana.id);
+    expect(proposal.status).toBe('pending');
+  });
+
+  it('re-emits contract.versioned with the same version when only consumers change', () => {
+    const { room, cast } = setup();
+    const beto = room.authFor(cast.beto.id);
+    const before = room.state.contracts.find((c) => c.id === cast.contracts.checkout)!;
+    const head = room.headSeq;
+    room.updateConsumers(beto, before.id, [{ memberId: cast.ana.id, agentId: cast.front.id }]);
+    const [e] = room.eventsAfter(head, 10);
+    expect(e?.type).toBe('contract.versioned');
+    if (e?.type !== 'contract.versioned') throw new Error('unreachable');
+    expect(e.data.previousVersion).toBe(before.version);
+    expect(e.data.contract.version).toBe(before.version);
+    expect(e.data.proposalId).toBeNull();
+    expect(e.data.contract.consumers).toEqual([{ memberId: cast.ana.id, agentId: cast.front.id }]);
+    expect(() => room.updateConsumers(room.authFor(cast.ana.id), before.id, [])).toThrow(/owner/);
+  });
+});
+
 describe('mock HTTP + WebSocket server', () => {
   let server: MockServer | null = null;
   let stopScenario: (() => void) | null = null;
