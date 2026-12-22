@@ -246,3 +246,31 @@ La reconciliación abre lo que falta (`alert.raised`), resuelve lo que ya no apl
 **Elegida.** El hook `Stop` publica `reportProgress` con un resumen generado localmente: los archivos editados en el turno (registrados por `PostToolUse`, máximo 8 nombrados) y el título de la tarea actual. Nunca lee `last_assistant_message`. Si el envío falla, el registro del turno se conserva para el siguiente. Con `stop_hook_active` no hace nada.
 
 **Alternativas.** Mandar `last_assistant_message` recortado (filtra código); pedirle al modelo un resumen sin código (no verificable y gasta tokens); no informar progreso (el dashboard pierde la señal de avance).
+
+## 28. Despliegue: una imagen, una máquina en Fly.io y Turso como base de datos
+
+**Contexto.** El servidor reparte los eventos de cada room desde memoria (decisión 5), así que dos instancias no verían los eventos de la otra. El disco de una máquina de Fly es efímero. Fly consolidó sus regiones en 2027 y Querétaro (`qro`) quedó deprecada. Además, Fly crea dos máquinas por defecto en el primer despliegue.
+
+**Elegida.**
+
+- **Una imagen.** Una sola imagen Docker (`node:22-slim`, usuario `node`) sirve la API, el WebSocket y el dashboard estático.
+- **Una máquina.** Fly corre una sola máquina, desplegada siempre con `--ha=false`.
+- **Turso como base.** La base es Turso. `PACTO_REQUIRE_REMOTE_DB=1` hace que el servidor se niegue a arrancar sin una URL `libsql://`: así un secreto olvidado falla el despliegue en lugar de perder datos en silencio.
+- **Self-hosting.** Para self-hosting, la misma imagen usa por defecto un archivo en el volumen `/data`.
+- **Región `iad`.** La región es `iad`, una de las seis que Fly conserva y vecina de us-east-1 de Turso.
+- **Despliegue tras CI.** `deploy.yml` despliega solo después de que CI pasa en `main`, y no hace nada si no hay token.
+- **Verificación de la imagen.** CI construye la imagen y corre el flujo de punta a punta de dos clientes contra el contenedor, incluida la revisión de los bytes de la base.
+
+**Alternativas.** Varias instancias con un bus compartido (Redis o la replicación de libSQL): es el siguiente paso si una room no cabe en una máquina, y queda documentado como límite. Un volumen de Fly con SQLite: una sola máquina atada a un volumen, con respaldo manual. Separar dashboard y API: dos servicios que desplegar y CORS entre ellos.
+
+## 29. Se publica en npm el mismo tarball que probó el flujo de punta a punta
+
+**Contexto.** Un CLI que pasa sus tests dentro del monorepo puede romperse al publicarse: un `workspace:*` en `dependencies`, un archivo fuera de `files`, las gramáticas WASM sin copiar o una dependencia que solo existía en el workspace.
+
+**Elegida.**
+
+- **Prueba con el tarball.** El flujo de punta a punta (`tests/e2e`) empaqueta el CLI con `pnpm pack`, lo instala desde ese tarball con `npm install` en una carpeta limpia y lo usa como lo usaría Claude Code: el hook se ejecuta con el comando exacto que escribió `pacto init` y el servidor MCP con el de `.mcp.json`.
+- **Publicación del mismo tarball.** `release-cli.yml` repite eso y publica ese mismo tarball con `npm publish <tgz> --provenance`.
+- **Autenticación.** La autenticación es Trusted Publishing (OIDC, sin token guardado) una vez configurado. Solo la primera publicación usa un token granular de vida corta, que luego se borra.
+
+**Alternativas.** `pnpm publish` desde la carpeta: publica algo distinto de lo que se probó. Probar solo con `node dist/cli.js`: no detecta errores de empaquetado. Un token de npm permanente: es un secreto de larga vida que puede filtrarse.

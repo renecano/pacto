@@ -76,6 +76,15 @@ describe('config', () => {
     });
     expect(c).toMatchObject({ host: '0.0.0.0', port: 8080 });
   });
+  it('can refuse a local database file where disks are ephemeral', () => {
+    const fly = { NODE_ENV: 'production', PACTO_REQUIRE_REMOTE_DB: '1', PACTO_STATIC_DIR: 'none' };
+    expect(() => loadConfig(fly)).toThrow(/REMOTE_DB/);
+    expect(() => loadConfig({ ...fly, DATABASE_URL: 'file:/data/pacto.db' })).toThrow(/REMOTE_DB/);
+    expect(
+      loadConfig({ ...fly, DATABASE_URL: 'libsql://x.turso.io', DATABASE_AUTH_TOKEN: 't' })
+        .databaseUrl,
+    ).toBe('libsql://x.turso.io');
+  });
   it('rejects invalid ports', () => {
     expect(() => loadConfig({ PORT: 'abc' })).toThrow(/PORT/);
   });

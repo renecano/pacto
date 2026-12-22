@@ -1,7 +1,13 @@
 name: Release CLI
 
-# Publishes `pacto-agents` to npm with provenance when a tag `cli-v<version>` is pushed.
-# Needs the repository secret NPM_TOKEN (an npm automation/granular token with publish rights).
+# Publishes `pacto-agents` to npm, with provenance, when a tag `cli-v<version>`
+# is pushed. The tarball that is published is the one the end-to-end flow just
+# installed and exercised, byte for byte.
+#
+# Auth: npm Trusted Publishing (OIDC, no stored token) once it is configured
+# for this repo and workflow on npmjs.com. A brand-new package cannot have it
+# yet, so the first release uses the repository secret NPM_TOKEN (a granular
+# token with publish rights); remove the secret afterwards.
 on:
   push:
     tags: ['cli-v*']
@@ -22,15 +28,35 @@ jobs:
           node-version: 22
           cache: pnpm
           registry-url: https://registry.npmjs.org
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint && pnpm typecheck && pnpm test
       - name: Check tag matches package version
         run: |
           tag="${GITHUB_REF_NAME#cli-v}"
           version=$(node -p "require('./apps/cli/package.json').version")
           test "$tag" = "$version" || { echo "tag $tag != package $version"; exit 1; }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint && pnpm typecheck && pnpm test
+      - run: pnpm build
+      - name: End to end with the packed CLI
+        run: pnpm e2e
+      - name: Pack
+        id: pack
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          pnpm --filter pacto-agents pack --pack-destination "$RUNNER_TEMP/release"
+          tgz=$(ls "$RUNNER_TEMP"/release/pacto-agents-*.tgz)
+          echo "tgz=$tgz" >> "$GITHUB_OUTPUT"
+          tar -tzf "$tgz"
+      # Trusted Publishing needs npm >= 11.5.1; Node 22 ships npm 10.
+      - run: npm install -g npm@11
       - name: Publish
-        working-directory: apps/cli
-        run: pnpm publish --access public --provenance --no-git-checks
+        run: npm publish "${{ steps.pack.outputs.tgz }}" --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Verify the published package
+        run: |
+          version=$(node -p "require('./apps/cli/package.json').version")
+          for i in $(seq 1 12); do
+            npx --yes "pacto-agents@$version" --version && exit 0
+            sleep 10
+          done
+          exit 1

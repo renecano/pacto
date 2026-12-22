@@ -13,6 +13,7 @@ COPY packages/radar/package.json packages/radar/
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY apps/cli/package.json apps/cli/
+COPY tests/e2e/package.json tests/e2e/
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm --filter @pacto/web build && pnpm --filter @pacto/server build
@@ -24,9 +25,13 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
  && cp -r apps/web/out /out/dist/public
 
 FROM node:${NODE_VERSION}-slim AS runtime
-ENV NODE_ENV=production PORT=8080 HOST=0.0.0.0
+# DATABASE_URL defaults to a libSQL file on the /data volume (self-hosting);
+# in production (Fly.io) it is a Turso libsql:// URL set as a secret.
+ENV NODE_ENV=production PORT=8080 HOST=0.0.0.0 DATABASE_URL=file:/data/pacto.db
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
+RUN mkdir -p /data && chown node:node /data
+VOLUME /data
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \

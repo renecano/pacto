@@ -11,3 +11,9 @@ bench/results
 examples
 **/test-results
 **/playwright-report
+tests/e2e/.results
+# Secrets never enter the build context (COPY . . would bake them into a layer).
+.env
+.env.*
+!.env.example
+.pacto/credentials*

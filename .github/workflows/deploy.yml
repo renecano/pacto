@@ -1,7 +1,9 @@
 name: Deploy
 
 # Deploys the server (API + WebSocket + dashboard) to Fly.io after CI passes on main.
-# Needs the repository secret FLY_API_TOKEN (`fly tokens create deploy`).
+# Needs the repository secret FLY_API_TOKEN (`fly tokens create deploy`) and the
+# repository variable FLY_APP (the Fly app name; defaults to fly.toml's).
+# Full guide: docs/deploy.md.
 on:
   workflow_run:
     workflows: [CI]
@@ -41,11 +43,15 @@ jobs:
         if: steps.creds.outputs.ready == 'true'
       - name: Deploy
         if: steps.creds.outputs.ready == 'true'
-        run: flyctl deploy --remote-only --wait-timeout 300
+        run: |
+          app="${FLY_APP:-$(grep -E '^app\s*=' fly.toml | sed -E 's/.*"(.*)".*/\1/')}"
+          echo "app=$app" >> "$GITHUB_ENV"
+          flyctl deploy --app "$app" --remote-only --ha=false --wait-timeout 300
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          FLY_APP: ${{ vars.FLY_APP }}
       - name: Smoke test
         if: steps.creds.outputs.ready == 'true'
         run: |
-          app=$(grep -E '^app\s*=' fly.toml | sed -E 's/.*"(.*)".*/\1/')
           curl -fsS "https://${app}.fly.dev/api/health" | tee -a "$GITHUB_STEP_SUMMARY"
+          curl -fsS "https://${app}.fly.dev/" | grep -q '<title>Pacto'
