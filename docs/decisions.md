@@ -172,6 +172,7 @@ La reconciliación abre lo que falta (`alert.raised`), resuelve lo que ya no apl
 **Elegida.** `deny` solo cuando la edición hace que un símbolo diverja de un contrato `typescript` aprobado: su nueva firma difiere de la declarada **y** la edición cambia la firma (símbolo nuevo o hash distinto al anterior). Editar el cuerpo de algo que ya divergía se permite, y una edición que vuelve a cumplir el contrato se permite siempre. Eliminar un símbolo declarado de un archivo ligado se bloquea; sin `bindings.paths` solo se avisa, porque la petición no trae el hash de lo eliminado y podría ser un homónimo. `warn` por reservas de otros, por choques con lo que otro integrante tiene cambiado en ese momento y por cambios de forma en código ligado a contratos no comparables. El mensaje le dice al agente qué hacer: proponer el cambio con la herramienta de Pacto y esperar la aprobación humana. La verificación es de solo lectura: no guarda nada sobre la edición.
 
 **Alternativas.** Bloquear también por reservas (decisión 11); avisar también en violaciones (el contrato dejaría de proteger); pedir al servidor el código para decidir (violaría la privacidad).
+
 ## 19. Dashboard: CSS propio con variables y CSS Modules, sin kit de UI
 
 **Contexto.** El dashboard tiene que verse como un producto (oscuro, sobrio, denso), funcionar sin conexión a internet desde el mismo origen que el servidor y pesar poco, porque cada integrante lo abre junto a su editor y su agente en laptops de 8 GB.
