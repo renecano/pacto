@@ -1,0 +1,14 @@
+{
+  "session_id": "${SESSION}",
+  "transcript_path": "/home/ana/.claude/projects/-home-ana-app/${SESSION}.jsonl",
+  "cwd": "${REPO}",
+  "permission_mode": "default",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Edit",
+  "tool_input": {
+    "file_path": "${REPO}/docs/README.md",
+    "old_string": "# App",
+    "new_string": "# App de la hackatón"
+  },
+  "tool_use_id": "toolu_01README000"
+}

@@ -65,7 +65,7 @@ pnpm --filter @pacto/web build      # next build --webpack + test del export ser
 pnpm --filter @pacto/web typecheck
 ```
 
-`next build` es pesado: en máquinas de 8 GB conviene no correrlo a la vez que otros procesos grandes. Se usa webpack en lugar de Turbopack porque el protocolo se consume como TypeScript con imports `./x.js` (ver `docs/decisions.md`, decisión 17).
+`next build` es pesado: en máquinas de 8 GB conviene no correrlo a la vez que otros procesos grandes. Se usa webpack en lugar de Turbopack porque el protocolo se consume como TypeScript con imports `./x.js` (ver `docs/decisions.md`, decisión 22).
 
 ## Mapa
 

@@ -1,0 +1,116 @@
+import { createExtractor, type Extractor } from '@pacto/radar';
+import { z } from 'zod';
+import { redactTokens } from '../errors.js';
+import {
+  HOOK_REQUEST_TIMEOUT_MS,
+  describeFailure,
+  hookProject,
+  isUnavailable,
+  rateLimitedWarning,
+  type HookDeps,
+  type HookOutput,
+} from './common.js';
+import { postToolUse } from './post-tool-use.js';
+import { preToolUse } from './pre-tool-use.js';
+import { sessionStart } from './session-start.js';
+import { stop } from './stop.js';
+import { userPromptSubmit } from './user-prompt-submit.js';
+
+export const HOOK_EVENTS = {
+  'session-start': sessionStart,
+  'user-prompt-submit': userPromptSubmit,
+  'pre-tool-use': preToolUse,
+  'post-tool-use': postToolUse,
+  stop,
+} as const;
+export type HookEvent = keyof typeof HOOK_EVENTS;
+
+export function isHookEvent(name: string): name is HookEvent {
+  return Object.hasOwn(HOOK_EVENTS, name);
+}
+
+/** Hard cap for a whole hook run; Claude Code's own timeout is higher (see init). */
+export const HOOK_DEADLINE_MS = 8_000;
+
+export function defaultHookDeps(env: NodeJS.ProcessEnv = process.env): HookDeps {
+  let extractor: Promise<Extractor> | null = null;
+  return {
+    env,
+    cwd: process.cwd(),
+    timeoutMs: HOOK_REQUEST_TIMEOUT_MS,
+    extractor: () => (extractor ??= createExtractor()),
+  };
+}
+
+const Peek = z.looseObject({ session_id: z.string().optional(), cwd: z.string().optional() });
+
+/**
+ * Run one hook. FAIL-OPEN: whatever happens (server down, slow, invalid
+ * payload, a bug), the result is a JSON object to print with exit code 0 or
+ * null for no output. It never throws and never contains a token.
+ */
+export async function runHook(
+  event: HookEvent,
+  stdin: string,
+  deps: HookDeps,
+  deadlineMs = HOOK_DEADLINE_MS,
+): Promise<HookOutput | null> {
+  let raw: unknown;
+  try {
+    raw = stdin.trim() ? JSON.parse(stdin) : {};
+  } catch {
+    return { systemMessage: 'Pacto: el hook recibió un payload que no es JSON; lo ignoro.' };
+  }
+  const peek = Peek.safeParse(raw);
+  const sessionId = peek.success ? (peek.data.session_id ?? null) : null;
+
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<'timeout'>((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), deadlineMs);
+    timer.unref?.();
+  });
+  try {
+    const result = await Promise.race([HOOK_EVENTS[event](raw, deps), deadline]);
+    if (result === 'timeout') {
+      return warn(
+        deps,
+        peek.success ? peek.data.cwd : undefined,
+        sessionId,
+        event,
+        'el servidor de Pacto tardó demasiado',
+      );
+    }
+    return result;
+  } catch (err) {
+    if (err instanceof z.ZodError) {
+      // A payload we do not understand (another tool, a future Claude Code): stay silent.
+      return null;
+    }
+    const reason = describeFailure(err);
+    if (!isUnavailable(err) && process.env.PACTO_DEBUG) {
+      console.error(redactTokens(err instanceof Error ? (err.stack ?? err.message) : String(err)));
+    }
+    return warn(deps, peek.success ? peek.data.cwd : undefined, sessionId, event, reason);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function warn(
+  deps: HookDeps,
+  cwd: string | undefined,
+  sessionId: string | null,
+  event: HookEvent,
+  reason: string,
+): HookOutput | null {
+  const message = `Pacto: ${reason}; sigo sin coordinación en este paso (${event}).`;
+  let project: ReturnType<typeof hookProject>;
+  try {
+    project = hookProject(deps, cwd);
+  } catch {
+    project = null;
+  }
+  // SessionStart always tells the user; later events warn at most every few minutes.
+  if (event === 'session-start') return { systemMessage: message };
+  return rateLimitedWarning(project, sessionId, message);
+}

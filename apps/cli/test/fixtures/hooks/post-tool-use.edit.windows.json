@@ -1,0 +1,22 @@
+{
+  "session_id": "${SESSION}",
+  "transcript_path": "/home/ana/.claude/projects/-home-ana-app/${SESSION}.jsonl",
+  "cwd": "${REPO_WIN}",
+  "permission_mode": "default",
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Edit",
+  "tool_input": {
+    "file_path": "${REPO_WIN}\\web\\src\\App.tsx",
+    "old_string": "<h1>Hola</h1>",
+    "new_string": "<h1>Hola equipo</h1>",
+    "replace_all": false
+  },
+  "tool_response": {
+    "filePath": "${REPO_WIN}\\web\\src\\App.tsx",
+    "oldString": "<h1>Hola</h1>",
+    "newString": "<h1>Hola equipo</h1>",
+    "structuredPatch": []
+  },
+  "tool_use_id": "toolu_01EDITwin999",
+  "duration_ms": 8
+}
