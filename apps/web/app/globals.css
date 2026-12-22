@@ -1,0 +1,131 @@
+/*
+ * Pacto design tokens. Dark, neutral greys with a single accent; severity
+ * colors are reserved for alerts and status. Text colors meet WCAG AA
+ * (>= 4.5:1) on every surface they are used on.
+ */
+:root {
+  color-scheme: dark;
+
+  --bg: #0b0d10;
+  --surface: #111418;
+  --surface-2: #161a20;
+  --surface-3: #1c2129;
+  --border: #242a33;
+  --border-strong: #323a46;
+
+  --text: #e6e8eb;
+  --text-dim: #a3acb8;
+  --text-faint: #838d9a;
+
+  --accent: #8ea8ff;
+  --accent-strong: #6f8cff;
+  --accent-bg: rgba(142, 168, 255, 0.12);
+  --accent-border: rgba(142, 168, 255, 0.4);
+
+  --ok: #4ade80;
+  --ok-bg: rgba(74, 222, 128, 0.12);
+  --warn: #fbbf24;
+  --warn-bg: rgba(251, 191, 36, 0.12);
+  --crit: #f87171;
+  --crit-bg: rgba(248, 113, 113, 0.12);
+  --info: #60a5fa;
+  --info-bg: rgba(96, 165, 250, 0.12);
+  --agent: #c4a7ff;
+  --agent-bg: rgba(196, 167, 255, 0.12);
+
+  --add-bg: rgba(74, 222, 128, 0.1);
+  --del-bg: rgba(248, 113, 113, 0.1);
+
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  --font-mono:
+    ui-monospace, 'Cascadia Code', 'SF Mono', 'JetBrains Mono', Menlo, Consolas, 'Liberation Mono',
+    monospace;
+
+  --radius: 6px;
+  --radius-lg: 10px;
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+  border-radius: var(--radius);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+code,
+kbd,
+pre,
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+::selection {
+  background: var(--accent-bg);
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
