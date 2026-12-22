@@ -151,7 +151,9 @@ export function fakeContractsModule(): ServerModule {
               createdAt: contract.createdAt,
             },
           ],
-          proposals: [],
+          proposals: (await core.db.select().from(proposals)).filter(
+            (p) => p.contractId === contract.id,
+          ),
         });
       },
       proposeChange: async ({ auth, params, body }) =>
