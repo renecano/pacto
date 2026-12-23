@@ -118,7 +118,7 @@ The full table is in [`bench/results/2026-12-23-win32.md`](bench/results/2026-12
 
 With plain git, the same two tasks merge cleanly into a broken build.
 
-**Tests.** 474 unit and integration tests:
+**Tests.** 503 unit and integration tests, plus 800 checks of the `apply_patch` reader against patches applied by the real Codex:
 
 | Package   | Tests |
 | --------- | ----- |
@@ -126,7 +126,7 @@ With plain git, the same two tasks merge cleanly into a broken build.
 | radar     | 24    |
 | server    | 191   |
 | dashboard | 106   |
-| CLI       | 113   |
+| CLI       | 142   |
 
 End to end, over the built artifacts (the server bundle, the dashboard export, the CLI installed from its npm tarball):
 

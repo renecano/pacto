@@ -113,12 +113,14 @@ function DashboardBody({
     return (
       <div className={s.center} data-testid="dashboard-loading">
         <Spinner label="Conectando" />
-        <h1>Conectando con {session.serverUrl}</h1>
+        <h1>{onSignOut ? `Conectando con ${session.serverUrl}` : 'Preparando la demo'}</h1>
         <ConnectionIndicator state={state} store={store} now={now} />
         {state.error ? <ErrorNote>{state.error}</ErrorNote> : null}
-        <Button variant="ghost" onClick={() => onSignOut?.(null)}>
-          Cambiar de servidor o token
-        </Button>
+        {onSignOut ? (
+          <Button variant="ghost" onClick={() => onSignOut(null)}>
+            Cambiar de servidor o token
+          </Button>
+        ) : null}
       </div>
     );
   }
