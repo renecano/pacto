@@ -1,14 +1,26 @@
-import { PactoApiError, type PactoClient } from '@pacto/protocol';
+import { existsSync } from 'node:fs';
+import { PactoApiError, type AgentTool, type PactoClient } from '@pacto/protocol';
 import type { Extractor } from '@pacto/radar';
 import { redactTokens } from '../errors.js';
 import { ensureAgent, reRegisterAgent } from '../identity.js';
 import { clientFor, loadProject, type ProjectContext } from '../project.js';
 import { updateSession, type SessionRecord } from '../store.js';
 
-/** Claude Code hook JSON output. */
+/** Hook JSON output (Claude Code and Codex share the shape). */
 export type HookOutput = Record<string, unknown>;
 
+/**
+ * Which tool runs the hook. Claude Code and Codex send the same payload shape
+ * and read the same output; they differ in how files are edited (Edit/Write/
+ * MultiEdit vs apply_patch), in how a rewritten tool input is accepted, and
+ * in CLAUDE_PROJECT_DIR, which only Claude Code sets.
+ */
+export type HookClient = Extract<AgentTool, 'claude-code' | 'codex'>;
+export const HOOK_CLIENTS: readonly HookClient[] = ['claude-code', 'codex'];
+
 export interface HookDeps {
+  /** Defaults to Claude Code. */
+  client?: HookClient;
   env: NodeJS.ProcessEnv;
   /** Fallback when neither CLAUDE_PROJECT_DIR nor the payload's `cwd` is set. */
   cwd: string;
@@ -23,11 +35,21 @@ export const HOOK_REQUEST_TIMEOUT_MS = 2_500;
 /** Minimum time between two "server unreachable" warnings in a session. */
 export const WARNING_INTERVAL_MS = 10 * 60_000;
 
+/**
+ * The project a hook runs for. Claude Code names it in CLAUDE_PROJECT_DIR;
+ * Codex does not, and a Codex started from a Claude Code terminal may even
+ * inherit someone else's CLAUDE_PROJECT_DIR, so for Codex only the payload's
+ * `cwd` counts, then the process's own working directory (Codex runs hooks in
+ * the session's cwd).
+ */
 export function hookProject(deps: HookDeps, payloadCwd?: string): ProjectContext | null {
+  const claudeDir = deps.client === 'codex' ? undefined : deps.env.CLAUDE_PROJECT_DIR;
   const start =
-    deps.env.CLAUDE_PROJECT_DIR && deps.env.CLAUDE_PROJECT_DIR.length > 0
-      ? deps.env.CLAUDE_PROJECT_DIR
-      : (payloadCwd ?? deps.cwd);
+    claudeDir && claudeDir.length > 0
+      ? claudeDir
+      : payloadCwd && existsSync(payloadCwd)
+        ? payloadCwd
+        : deps.cwd;
   return loadProject(start, deps.env);
 }
 
@@ -38,16 +60,16 @@ export interface AgentHandle {
   created: boolean;
 }
 
-/** This Claude Code session's agent, registering it on first sight. */
+/** This tool session's agent, registering it on first sight. */
 export async function agentFor(
-  deps: Pick<HookDeps, 'timeoutMs' | 'env'>,
+  deps: Pick<HookDeps, 'timeoutMs' | 'env' | 'client'>,
   project: ProjectContext,
   sessionId: string,
 ): Promise<AgentHandle> {
   const { session, created } = await ensureAgent(project, {
     sessionKey: sessionId,
     toolSessionId: sessionId,
-    tool: 'claude-code',
+    tool: deps.client ?? 'claude-code',
     timeoutMs: deps.timeoutMs,
     env: deps.env,
   });

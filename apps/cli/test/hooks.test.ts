@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AGENT_INFO_NOTICE, PactoClient, type PactoEvent } from '@pacto/protocol';
-import { runHook, type HookEvent } from '../src/hooks/index.js';
+import { hookJson, runHook, type HookEvent } from '../src/hooks/index.js';
 import { loadSession, saveMemberCredential } from '../src/store.js';
 import {
   fakeContractsModule,
@@ -341,7 +341,7 @@ describe('PreToolUse', () => {
     expect(h.permissionDecisionReason).toContain('contrato `api-users` v1');
     expect(h.permissionDecisionReason).toContain('dueño: Beto');
     expect(h.permissionDecisionReason).toContain(
-      `mcp__pacto__contract_propose_change con contractId ${contract.id} y baseVersion 1`,
+      `mcp__pacto__contract_propose_change con contract_id ${contract.id} y base_version 1`,
     );
     expect(h.permissionDecisionReason).toContain('`getUser`');
     expect(h.permissionDecisionReason).toMatch(/<pacto-info [^>]*source="system"/);
@@ -495,5 +495,274 @@ describe('PostToolUse and Stop', () => {
     expect(out).toEqual({ systemMessage: expect.stringContaining('no responde') });
     expect(out).not.toHaveProperty('decision');
     expect(loadSession(team.home, team.roomId, session)!.turnFiles).toEqual(['src/api/users.ts']);
+  });
+});
+
+describe('Codex (same hooks, --client codex)', () => {
+  // Payload shapes as Codex 0.156 sends them (recorded from a real session;
+  // transcript path made up). Codex never sets CLAUDE_PROJECT_DIR.
+  function codexPayload(event: string, extra: Record<string, unknown>) {
+    return JSON.stringify({
+      session_id: session,
+      transcript_path: null,
+      cwd: team.repo,
+      hook_event_name: event,
+      model: 'gpt-5.5-codex',
+      permission_mode: 'default',
+      turn_id: 'turn-1',
+      ...extra,
+    });
+  }
+  function codexEnv(): NodeJS.ProcessEnv {
+    // A Codex started from a Claude Code terminal could inherit another project's dir.
+    return { ...team.env, CLAUDE_PROJECT_DIR: join(team.repo, '..', 'otro-proyecto') };
+  }
+  function codex(event: HookEvent, hookEvent: string, extra: Record<string, unknown> = {}) {
+    return runHook(
+      event,
+      codexPayload(hookEvent, extra),
+      hookDeps(codexEnv(), { client: 'codex', cwd: team.repo }),
+    );
+  }
+  const patch = (...lines: string[]) => ['*** Begin Patch', ...lines, '*** End Patch'].join('\n');
+  const SIGNATURE_PATCH = patch(
+    '*** Update File: src/api/users.ts',
+    '@@',
+    '-export function getUser(id: string): Promise<User> {',
+    '+export function getUser(id: number): Promise<User> {',
+    '   return db.users.find(id);',
+  );
+
+  it('registers a Codex agent for the session, ignoring a stray CLAUDE_PROJECT_DIR', async () => {
+    const out = await codex('session-start', 'SessionStart', { source: 'startup' });
+    expect(ctx(out)).toContain('Pacto');
+    const s = loadSession(team.home, team.roomId, session)!;
+    const { agents } = await team.ana.call('state');
+    expect(agents.find((a) => a.id === s.agentId)?.tool).toBe('codex');
+  });
+
+  it('allows Pacto MCP tools with the session id added and every argument kept', async () => {
+    const out = await codex('pre-tool-use', 'PreToolUse', {
+      tool_name: 'mcp__pacto__claim_create',
+      tool_input: { kind: 'path', pattern: 'src/api/users.ts', reason: 'probar' },
+      tool_use_id: 'call_1',
+    });
+    // Codex applies updatedInput only together with "allow".
+    expect(out).toEqual({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'allow',
+        updatedInput: {
+          kind: 'path',
+          pattern: 'src/api/users.ts',
+          reason: 'probar',
+          session_id: session,
+        },
+      },
+    });
+  });
+
+  it('checks an apply_patch like an Edit: symbols computed locally, no content leaves', async () => {
+    const rf = recordFetch();
+    let out;
+    try {
+      out = await codex('pre-tool-use', 'PreToolUse', {
+        tool_name: 'apply_patch',
+        tool_input: { command: SIGNATURE_PATCH },
+        tool_use_id: 'call_2',
+      });
+    } finally {
+      rf.restore();
+    }
+    expect(out).toBeNull();
+    expect(rec.checks).toHaveLength(1);
+    const { body, auth } = rec.checks[0]!;
+    expect(body.path).toBe('src/api/users.ts');
+    expect(body.symbols.map((x) => x.name)).toEqual(['getUser']);
+    expect(body.symbols[0]!.signatureHash).not.toBe(body.symbols[0]!.previousSignatureHash);
+    expect(auth.agentId).toBe(loadSession(team.home, team.roomId, session)!.agentId);
+    for (const r of rf.requests) {
+      expect(r.body).not.toContain('db.users');
+      expect(r.body).not.toContain('id: number');
+      expect(r.body).not.toContain('Begin Patch');
+    }
+  });
+
+  it('denies a patch that breaks a contract, naming only the files that break it', async () => {
+    write(team.repo, 'src/web/profile.ts', 'export const title = "Perfil";\n');
+    const { contract } = await team.betoAgent.call('createContract', {
+      body: {
+        name: 'api-users',
+        kind: 'typescript',
+        content: 'export function getUser(id: string): Promise<User>;',
+        consumers: [{ memberId: team.anaId, agentId: null }],
+        bindings: { paths: ['src/api/users.ts'], symbols: ['getUser'] },
+      },
+    });
+    rec.verdict = (req) =>
+      req.path === 'src/api/users.ts'
+        ? {
+            decision: 'deny',
+            reasons: [
+              {
+                kind: 'contract',
+                severity: 'critical',
+                message: 'getUser signature differs from contract api-users v1',
+                claimId: null,
+                contractId: contract.id,
+                symbols: ['getUser'],
+              },
+            ],
+          }
+        : { decision: 'allow', reasons: [] };
+    const out = await codex('pre-tool-use', 'PreToolUse', {
+      tool_name: 'apply_patch',
+      tool_input: {
+        command: patch(
+          '*** Update File: src/web/profile.ts',
+          '@@',
+          '-export const title = "Perfil";',
+          '+export const title = "Tu perfil";',
+          ...SIGNATURE_PATCH.split('\n').slice(1, -1),
+        ),
+      },
+      tool_use_id: 'call_3',
+    });
+    expect(rec.checks.map((c) => c.body.path).sort()).toEqual([
+      'src/api/users.ts',
+      'src/web/profile.ts',
+    ]);
+    const h = out?.hookSpecificOutput as Record<string, string>;
+    expect(h.permissionDecision).toBe('deny');
+    expect(h.permissionDecisionReason).toContain('`src/api/users.ts`');
+    expect(h.permissionDecisionReason).not.toContain('profile.ts');
+    expect(h.permissionDecisionReason).toContain(`contract_id ${contract.id} y base_version 1`);
+    expect(out?.systemMessage).toContain('src/api/users.ts');
+  });
+
+  it('checks added files, and a deleted file as one that loses all its symbols', async () => {
+    await codex('pre-tool-use', 'PreToolUse', {
+      tool_name: 'apply_patch',
+      tool_input: {
+        command: patch(
+          '*** Add File: src/api/orders.ts',
+          '+export function getOrder(id: string) { return id; }',
+          '*** Delete File: src/api/users.ts',
+        ),
+      },
+      tool_use_id: 'call_4',
+    });
+    const byPath = Object.fromEntries(rec.checks.map((c) => [c.body.path, c.body]));
+    expect(byPath['src/api/orders.ts']!.symbols.map((x) => x.name)).toEqual(['getOrder']);
+    expect(byPath['src/api/users.ts']!.removedSymbols?.sort()).toEqual([
+      'User',
+      'getUser',
+      'listUsers',
+    ]);
+  });
+
+  it('resolves patch paths against the session cwd, and skips files outside the repo', async () => {
+    const out = await runHook(
+      'pre-tool-use',
+      JSON.stringify({
+        ...JSON.parse(codexPayload('PreToolUse', {})),
+        cwd: join(team.repo, 'src'),
+        tool_name: 'apply_patch',
+        tool_use_id: 'call_5',
+        tool_input: {
+          command: patch(
+            ...SIGNATURE_PATCH.split('\n')
+              .slice(1, -1)
+              .map((l) => l.replace('src/api/users.ts', 'api/users.ts')),
+            '*** Add File: ../../fuera.ts',
+            '+export const x = 1;',
+          ),
+        },
+      }),
+      hookDeps(codexEnv(), { client: 'codex', cwd: team.repo }),
+    );
+    expect(out).toBeNull();
+    expect(rec.checks.map((c) => c.body.path)).toEqual(['src/api/users.ts']);
+  });
+
+  it('sends nothing for a patch Codex will reject', async () => {
+    const out = await codex('pre-tool-use', 'PreToolUse', {
+      tool_name: 'apply_patch',
+      tool_input: { command: '*** Begin Patch\n*** Update File: src/api/users.ts\n*** End Patch' },
+      tool_use_id: 'call_6',
+    });
+    expect(out).toBeNull();
+    expect(rec.checks).toHaveLength(0);
+  });
+
+  it('PostToolUse reports every file of the patch, moves included, as apply_patch', async () => {
+    write(team.repo, 'src/old.ts', 'export const a = 1;\n');
+    await codex('post-tool-use', 'PostToolUse', {
+      tool_name: 'apply_patch',
+      tool_input: {
+        command: patch(
+          ...SIGNATURE_PATCH.split('\n').slice(1, -1),
+          '*** Update File: src/old.ts',
+          '*** Move to: src/new.ts',
+          '@@',
+          '-export const a = 1;',
+          '+export const a = 2;',
+        ),
+      },
+      tool_response:
+        'Exit code: 0\nOutput:\nSuccess. Updated the following files:\nM src/api/users.ts\n',
+      tool_use_id: 'call_7',
+    });
+    const edits = (await events()).filter((e) => e.type === 'agent.edit').map((e) => e.data);
+    expect(edits.map((e) => [e.path, e.tool])).toEqual([
+      ['src/api/users.ts', 'apply_patch'],
+      ['src/old.ts', 'apply_patch'],
+      ['src/new.ts', 'apply_patch'],
+    ]);
+    expect(loadSession(team.home, team.roomId, session)!.turnFiles).toEqual([
+      'src/api/users.ts',
+      'src/old.ts',
+      'src/new.ts',
+    ]);
+  });
+
+  it('Stop posts the metadata-only summary, also when Codex sends a null last message', async () => {
+    await codex('session-start', 'SessionStart', { source: 'startup' });
+    await codex('post-tool-use', 'PostToolUse', {
+      tool_name: 'apply_patch',
+      tool_input: { command: SIGNATURE_PATCH },
+      tool_use_id: 'call_8',
+    });
+    const out = await codex('stop', 'Stop', {
+      stop_hook_active: false,
+      last_assistant_message: null,
+    });
+    expect(out).toBeNull();
+    const progress = (await events()).filter((e) => e.type === 'agent.progress');
+    expect(progress.map((e) => e.data.summary)).toEqual([
+      expect.stringContaining('src/api/users.ts'),
+    ]);
+    expect(loadSession(team.home, team.roomId, session)!.turnFiles).toEqual([]);
+  });
+
+  it('falls back to the process cwd when the payload cwd does not exist', async () => {
+    const out = await runHook(
+      'session-start',
+      JSON.stringify({
+        ...JSON.parse(codexPayload('SessionStart', { source: 'startup' })),
+        cwd: join(team.repo, 'no-existe'),
+      }),
+      hookDeps(codexEnv(), { client: 'codex', cwd: team.repo }),
+    );
+    expect(ctx(out)).toContain('Pacto');
+  });
+});
+
+describe('hook output encoding', () => {
+  it('escapes every non-ASCII character, so any shell or code page passes it intact', () => {
+    const value = { systemMessage: 'Pacto: sesión registrada en "Hackatón" 🚀' };
+    const text = hookJson(value);
+    expect(text).toMatch(/^[\x20-\x7e]*$/);
+    expect(JSON.parse(text)).toEqual(value);
   });
 });

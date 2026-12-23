@@ -2,8 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { UserError } from '../src/errors.js';
-import { runInit, type InitOptions } from '../src/init/index.js';
-import { HOOKS, stripPactoHooks } from '../src/init/settings.js';
+import { parse as parseToml } from 'smol-toml';
+import { parseTools, runInit, type InitOptions } from '../src/init/index.js';
+import { CODEX_HOOKS, HOOKS, stripPactoHooks } from '../src/init/settings.js';
 import { getMemberCredential } from '../src/store.js';
 import { CLI_VERSION } from '../src/version.js';
 import { gitInit, rmrf, startTestServer, tempDir, write, type TestServer } from './helpers.js';
@@ -83,6 +84,24 @@ describe('pacto init', () => {
     expect(text).toContain(`Código de invitación para tu equipo: ${res.inviteCode}`);
     expect(text).toContain('claude mcp reset-project-choices');
     expect(text).toContain('pacto daemon');
+    // Codex too, by default: MCP server as a Codex agent, and the same hooks.
+    expect(parseToml(read('.codex/config.toml'))).toEqual({
+      mcp_servers: {
+        pacto: {
+          command: 'npx',
+          args: ['-y', `pacto-agents@${CLI_VERSION}`, 'mcp'],
+          env: { PACTO_AGENT_TOOL: 'codex' },
+        },
+      },
+    });
+    const codexHooks = read('.codex/hooks.json');
+    for (const h of CODEX_HOOKS)
+      expect(codexHooks).toContain(`${npx} hook ${h.sub} --client codex`);
+    expect(read('.codex/config.toml')).not.toContain(cred.token);
+    expect(text).toContain('+++ b/.codex/config.toml');
+    expect(text).toContain('+++ b/.codex/hooks.json');
+    expect(text).toContain('Codex: confía en este proyecto');
+    expect(text).toContain('.codex/config.toml, .codex/hooks.json');
     // No local state inside the repo, so .gitignore is untouched.
     expect(existsSync(join(repo, '.gitignore'))).toBe(false);
   });
@@ -111,6 +130,21 @@ describe('pacto init', () => {
     expect(again.wrote).toEqual([]);
     expect(out.join('\n')).toContain('Todo está al día');
     expect(again.config?.roomId).toBe(res.config!.roomId);
+  });
+
+  it('--tools limits what is configured', async () => {
+    await init({ create: 'R', name: 'Ana', server: s.url, yes: true, tools: ['claude-code'] });
+    expect(existsSync(join(repo, '.mcp.json'))).toBe(true);
+    expect(existsSync(join(repo, '.codex'))).toBe(false);
+    expect(out.join('\n')).not.toContain('Codex');
+
+    out = [];
+    await init({ yes: true, tools: ['codex'] });
+    expect(existsSync(join(repo, '.codex', 'hooks.json'))).toBe(true);
+    expect(parseTools(undefined)).toEqual(['claude-code', 'codex']);
+    expect(parseTools('claude, codex,codex')).toEqual(['claude-code', 'codex']);
+    expect(() => parseTools('cursor')).toThrow(UserError);
+    expect(() => parseTools('')).toThrow(UserError);
   });
 
   it('--dry-run shows the diffs and writes nothing, without contacting the server', async () => {

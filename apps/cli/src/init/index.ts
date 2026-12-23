@@ -9,10 +9,33 @@ import { getMemberCredential, normalizeServer, pactoHome, saveMemberCredential }
 import {
   mcpEntryFor,
   mergeClaudeSettings,
+  mergeCodexConfig,
+  mergeCodexHooks,
   mergeMcpJson,
   resolveBaseCommand,
   type JsonObject,
 } from './settings.js';
+
+/** The AI tools `pacto init` can configure in a repo. */
+export const INIT_TOOLS = ['claude-code', 'codex'] as const;
+export type InitTool = (typeof INIT_TOOLS)[number];
+
+/** `--tools claude-code,codex` → the list, or a clear error. */
+export function parseTools(value: string | undefined): InitTool[] {
+  if (value === undefined) return [...INIT_TOOLS];
+  const tools = value
+    .split(',')
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean)
+    .map((t) => (t === 'claude' ? 'claude-code' : t));
+  const unknown = tools.filter((t) => !(INIT_TOOLS as readonly string[]).includes(t));
+  if (unknown.length > 0 || tools.length === 0) {
+    throw new UserError(
+      `--tools acepta ${INIT_TOOLS.join(', ')} (separadas por comas); recibí: ${value}`,
+    );
+  }
+  return [...new Set(tools)] as InitTool[];
+}
 
 export interface InitOptions {
   create?: string;
@@ -22,6 +45,8 @@ export interface InitOptions {
   yes?: boolean;
   dryRun?: boolean;
   command?: string;
+  /** Tools to configure; by default all of INIT_TOOLS. */
+  tools?: InitTool[];
 }
 
 export interface InitIO {
@@ -119,19 +144,22 @@ export async function repoIdentifier(root: string): Promise<string | null> {
   }
 }
 
-/** Plan the three files init manages. Pure apart from reading the current files. */
+/**
+ * Plan the files init manages: `.pacto/config.json`, plus each tool's MCP
+ * server and hooks (Claude Code: `.mcp.json`, `.claude/settings.json`; Codex:
+ * `.codex/config.toml`, `.codex/hooks.json`). Pure apart from reading the
+ * current files.
+ */
 export function planFiles(
   root: string,
   config: RepoConfig,
   baseCommand: string,
   platform: NodeJS.Platform,
+  tools: readonly InitTool[] = INIT_TOOLS,
 ): PlannedFile[] {
   const cfgPath = configPath(root);
-  const mcpPath = join(root, '.mcp.json');
-  const settingsPath = join(root, '.claude', 'settings.json');
   const cfgBefore = readText(cfgPath);
-  const mcpBefore = readText(mcpPath);
-  const settingsBefore = readText(settingsPath);
+  const mcpEntry = mcpEntryFor(baseCommand, platform);
   const files: PlannedFile[] = [
     {
       path: cfgPath,
@@ -141,23 +169,49 @@ export function planFiles(
         cfgBefore,
       ),
     },
-    {
-      path: mcpPath,
-      before: mcpBefore,
-      after: render(
-        mergeMcpJson(parseJson('.mcp.json', mcpBefore), mcpEntryFor(baseCommand, platform)),
-        mcpBefore,
-      ),
-    },
-    {
-      path: settingsPath,
-      before: settingsBefore,
-      after: render(
-        mergeClaudeSettings(parseJson('.claude/settings.json', settingsBefore), baseCommand),
-        settingsBefore,
-      ),
-    },
   ];
+  if (tools.includes('claude-code')) {
+    const mcpPath = join(root, '.mcp.json');
+    const settingsPath = join(root, '.claude', 'settings.json');
+    const mcpBefore = readText(mcpPath);
+    const settingsBefore = readText(settingsPath);
+    files.push(
+      {
+        path: mcpPath,
+        before: mcpBefore,
+        after: render(mergeMcpJson(parseJson('.mcp.json', mcpBefore), mcpEntry), mcpBefore),
+      },
+      {
+        path: settingsPath,
+        before: settingsBefore,
+        after: render(
+          mergeClaudeSettings(parseJson('.claude/settings.json', settingsBefore), baseCommand),
+          settingsBefore,
+        ),
+      },
+    );
+  }
+  if (tools.includes('codex')) {
+    const configTomlPath = join(root, '.codex', 'config.toml');
+    const hooksPath = join(root, '.codex', 'hooks.json');
+    const configBefore = readText(configTomlPath);
+    const hooksBefore = readText(hooksPath);
+    files.push(
+      {
+        path: configTomlPath,
+        before: configBefore,
+        after: mergeCodexConfig(configBefore, mcpEntry),
+      },
+      {
+        path: hooksPath,
+        before: hooksBefore,
+        after: render(
+          mergeCodexHooks(parseJson('.codex/hooks.json', hooksBefore), baseCommand),
+          hooksBefore,
+        ),
+      },
+    );
+  }
   return files;
 }
 
@@ -282,7 +336,8 @@ export async function runInit(opts: InitOptions, deps: InitDeps): Promise<InitRe
     roomId: mode === 'reuse' && existing ? existing.roomId : ROOM_PLACEHOLDER,
     roomName: mode === 'join' ? (existing?.roomName ?? '(la room del código)') : roomName,
   };
-  const preview = planFiles(root, provisional, baseCommand, platform);
+  const tools = opts.tools ?? [...INIT_TOOLS];
+  const preview = planFiles(root, provisional, baseCommand, platform, tools);
   const changed = preview.filter((f) => f.before !== f.after);
   io.out(`Repo: ${root}`);
   io.out(`Servidor: ${server}`);
@@ -352,7 +407,7 @@ export async function runInit(opts: InitOptions, deps: InitDeps): Promise<InitRe
     explainApiError(err, server);
   }
 
-  const final = planFiles(root, config, baseCommand, platform);
+  const final = planFiles(root, config, baseCommand, platform, tools);
   const wrote: string[] = [];
   for (const f of final) {
     if (f.before === f.after) continue;
@@ -372,17 +427,26 @@ export async function runInit(opts: InitOptions, deps: InitDeps): Promise<InitRe
   io.out(
     'Tus credenciales quedaron fuera del repo, en tu carpeta de usuario. Nunca subas tokens a git.',
   );
+  const shared = ['.pacto/config.json'];
+  if (tools.includes('claude-code')) shared.push('.mcp.json', '.claude/settings.json');
+  if (tools.includes('codex')) shared.push('.codex/config.toml', '.codex/hooks.json');
   io.out('Siguientes pasos:');
-  io.out(
-    '  1. Haz commit de .pacto/config.json, .mcp.json y .claude/settings.json para que el equipo comparta la configuración.',
-  );
-  io.out(
-    '  2. Abre Claude Code en este repo: te pedirá aprobar el servidor MCP "pacto" de .mcp.json. Acéptalo.',
-  );
-  io.out(
-    '     Si lo rechazaste antes, ejecuta `claude mcp reset-project-choices` y vuelve a abrirlo.',
-  );
-  io.out('  3. Deja corriendo el radar en otra terminal: pacto daemon');
-  io.out(`  4. Abre tu dashboard (${server}) ya conectado como tú: pacto dashboard`);
+  io.out(`  1. Haz commit de ${shared.join(', ')} para que el equipo comparta la configuración.`);
+  let step = 2;
+  if (tools.includes('claude-code')) {
+    io.out(
+      `  ${step++}. Claude Code: al abrirlo en este repo te pedirá aprobar el servidor MCP "pacto" de .mcp.json. Acéptalo.`,
+    );
+    io.out(
+      '     Si lo rechazaste antes, ejecuta `claude mcp reset-project-choices` y vuelve a abrirlo.',
+    );
+  }
+  if (tools.includes('codex')) {
+    io.out(
+      `  ${step++}. Codex: confía en este proyecto cuando te lo pregunte (sin eso no lee .codex/) y aprueba los hooks de Pacto en /hooks.`,
+    );
+  }
+  io.out(`  ${step++}. Deja corriendo el radar en otra terminal: pacto daemon`);
+  io.out(`  ${step}. Abre tu dashboard (${server}) ya conectado como tú: pacto dashboard`);
   return { root, config, wrote, inviteCode };
 }

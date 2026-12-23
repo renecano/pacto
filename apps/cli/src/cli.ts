@@ -6,8 +6,15 @@ import { DASHBOARD_VIEWS, dashboardCommand } from './commands/dashboard.js';
 import { statusCommand, requireProject, whoamiCommand } from './commands/status.js';
 import { startDaemon } from './daemon/index.js';
 import { UserError, redactTokens } from './errors.js';
-import { HOOK_EVENTS, defaultHookDeps, isHookEvent, runHook } from './hooks/index.js';
-import { runInit } from './init/index.js';
+import {
+  HOOK_EVENTS,
+  defaultHookDeps,
+  hookJson,
+  isHookClient,
+  isHookEvent,
+  runHook,
+} from './hooks/index.js';
+import { parseTools, runInit } from './init/index.js';
 import { createMcpServer } from './mcp/server.js';
 import { loadProject, projectStartDir } from './project.js';
 import { CLI_VERSION, PACKAGE_NAME } from './version.js';
@@ -72,7 +79,7 @@ program
 
 program
   .command('init')
-  .description('une este repo a una room y configura Claude Code (servidor MCP y hooks)')
+  .description('une este repo a una room y configura Claude Code y Codex (servidor MCP y hooks)')
   .option('--create <room>', 'crea una room nueva con este nombre')
   .option('--join <código>', 'únete a una room con un código de invitación')
   .option('--name <nombre>', 'tu nombre, como te verá el equipo')
@@ -80,6 +87,10 @@ program
   .option(
     '--command <cmd>',
     'comando para lanzar Pacto desde los hooks y el MCP (por defecto: pacto o npx)',
+  )
+  .option(
+    '--tools <lista>',
+    'herramientas que configurar, separadas por comas: claude-code, codex (por defecto, las dos)',
   )
   .option('-y, --yes', 'no preguntes: aplica los cambios')
   .option('--dry-run', 'solo muestra los cambios; no escribe ni contacta al servidor')
@@ -90,6 +101,7 @@ program
       name?: string;
       server?: string;
       command?: string;
+      tools?: string;
       yes?: boolean;
       dryRun?: boolean;
     }) => {
@@ -98,15 +110,18 @@ program
         ? createInterface({ input: process.stdin, output: process.stdout })
         : null;
       try {
-        await runInit(opts, {
-          cwd: process.cwd(),
-          env: process.env,
-          io: {
-            out,
-            ask: rl ? (q) => rl.question(q) : null,
-            color: process.stdout.isTTY === true && !process.env.NO_COLOR,
+        await runInit(
+          { ...opts, tools: parseTools(opts.tools) },
+          {
+            cwd: process.cwd(),
+            env: process.env,
+            io: {
+              out,
+              ask: rl ? (q) => rl.question(q) : null,
+              color: process.stdout.isTTY === true && !process.env.NO_COLOR,
+            },
           },
-        });
+        );
       } finally {
         rl?.close();
       }
@@ -115,18 +130,20 @@ program
 
 program
   .command('hook')
-  .description('ejecuta un hook de Claude Code (lee el JSON del hook por stdin)')
+  .description('ejecuta un hook de Claude Code o de Codex (lee el JSON del hook por stdin)')
   .argument('<evento>', `evento del hook: ${Object.keys(HOOK_EVENTS).join(', ')}`)
-  .action(async (event: string) => {
+  .option('--client <herramienta>', 'quién lanza el hook: claude-code (por defecto) o codex')
+  .action(async (event: string, opts: { client?: string }) => {
     // Fail-open: whatever happens, exit 0 so the user's work is never blocked.
     try {
       if (!isHookEvent(event)) return finish(null);
+      const client = opts.client && isHookClient(opts.client) ? opts.client : 'claude-code';
       const stdin = await readStdin();
-      const result = await runHook(event, stdin, defaultHookDeps());
-      finish(result ? `${redactTokens(JSON.stringify(result))}\n` : null);
+      const result = await runHook(event, stdin, defaultHookDeps(process.env, client));
+      finish(result ? `${redactTokens(hookJson(result))}\n` : null);
     } catch {
       finish(
-        `${JSON.stringify({ systemMessage: 'Pacto: error interno del hook; sigo sin coordinación.' })}\n`,
+        `${hookJson({ systemMessage: 'Pacto: error interno del hook; sigo sin coordinación.' })}\n`,
       );
     }
   });

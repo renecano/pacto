@@ -1,13 +1,16 @@
 import { z } from 'zod';
 
 /**
- * Claude Code hook payloads (https://code.claude.com/docs/en/hooks). Parsed
- * leniently: unknown fields are kept and ignored, so newer Claude Code
+ * Hook payloads of Claude Code (https://code.claude.com/docs/en/hooks) and
+ * Codex (codex-rs/hooks/schema/generated): the same common fields and the
+ * same per-event fields for what Pacto uses. Parsed leniently: unknown fields
+ * (Codex's turn_id, model, workspace_roots...) are kept and ignored, so newer
  * versions that add fields keep working.
  */
 const Common = z.looseObject({
   session_id: z.string().min(1).max(500),
-  transcript_path: z.string().optional(),
+  // Codex sends null when the session has no transcript file.
+  transcript_path: z.string().nullish(),
   cwd: z.string().optional(),
   permission_mode: z.string().optional(),
   hook_event_name: z.string().optional(),
@@ -42,7 +45,8 @@ export type PostToolUseInput = z.infer<typeof PostToolUseInput>;
 
 export const StopInput = Common.extend({
   stop_hook_active: z.boolean().optional(),
-  last_assistant_message: z.string().optional(),
+  // Never read (it can contain code); nullable in Codex.
+  last_assistant_message: z.string().nullish(),
 });
 export type StopInput = z.infer<typeof StopInput>;
 
@@ -54,7 +58,11 @@ export function isEditTool(name: string): name is EditTool {
   return (EDIT_TOOLS as readonly string[]).includes(name);
 }
 
-/** Prefix of Pacto's own MCP tools as Claude Code names them. */
+/** Codex edits files with one tool: a patch in `tool_input.command`. */
+export const CODEX_PATCH_TOOL = 'apply_patch';
+export const ApplyPatchInput = z.looseObject({ command: z.string().min(1) });
+
+/** Prefix of Pacto's own MCP tools as Claude Code and Codex name them. */
 export const PACTO_MCP_PREFIX = 'mcp__pacto__';
 
 export const Write = z.looseObject({ file_path: z.string().min(1), content: z.string() });
