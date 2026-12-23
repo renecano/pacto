@@ -228,6 +228,13 @@ interface Actor {
   live: LiveClient;
 }
 
+/**
+ * Objects of the deliberate races. The background workload leaves them alone:
+ * otherwise a background claim or decision can win before the contenders
+ * start, and the race measures nothing.
+ */
+const RACE = '[carrera]';
+
 const FILES = Array.from({ length: 24 }, (_, i) => `src/mod${i % 6}/file${i}.ts`);
 const SYMBOLS = ['getUser', 'listUsers', 'createOrder', 'Cart.addItem', 'formatMoney', 'User'];
 
@@ -340,7 +347,9 @@ export async function simulate(o: SimOptions): Promise<SimResult> {
           }),
         );
       } else if (r < 0.24) {
-        const open = s.tasks.filter((t) => t.status === 'open' && !t.assigneeMemberId);
+        const open = s.tasks.filter(
+          (t) => t.status === 'open' && !t.assigneeMemberId && !t.title.startsWith(RACE),
+        );
         if (open.length > 0) {
           const t = pick(open);
           // Someone else may have taken it since our copy was updated: conflict is expected.
@@ -436,7 +445,11 @@ export async function simulate(o: SimOptions): Promise<SimResult> {
         );
       } else if (r < 0.95) {
         const others = s.tasks.filter(
-          (t) => t.assigneeMemberId && t.assigneeMemberId !== a.memberId && t.status !== 'done',
+          (t) =>
+            t.assigneeMemberId &&
+            t.assigneeMemberId !== a.memberId &&
+            t.status !== 'done' &&
+            !t.title.startsWith(RACE),
         );
         if (others.length > 0) {
           await op(
@@ -480,7 +493,7 @@ export async function simulate(o: SimOptions): Promise<SimResult> {
       h.live.check();
       const s = h.live.state;
       for (const q of s.taskChangeRequests.filter(
-        (x) => x.status === 'pending' && x.approverMemberId === h.memberId,
+        (x) => x.status === 'pending' && x.approverMemberId === h.memberId && x.reason !== RACE,
       )) {
         await op(
           'decideTaskChange',
@@ -539,31 +552,33 @@ export async function simulate(o: SimOptions): Promise<SimResult> {
     for (let i = 0; i < rounds; i++) {
       await sleep(o.durationMs / (rounds + 1));
       // 1. Every agent claims the same fresh task at once.
-      const { task } = await owner.api.call('createTask', { body: { title: `Carrera ${i}` } });
+      const { task } = await owner.api.call('createTask', {
+        body: { title: `${RACE} reclamo ${i}` },
+      });
       await race(
         'claimTask: todos reclaman la misma tarea',
         agents.map((a) => () => a.api.call('claimTask', { params: { id: task.id } })),
         'conflict',
       );
       // 2. Stale writers: everyone updates with the same expectedVersion.
-      const fresh = await owner.api.call('createTask', { body: { title: `Versión ${i}` } });
+      const fresh = await owner.api.call('createTask', { body: { title: `${RACE} versión ${i}` } });
       await race(
         'updateTask: misma expectedVersion',
         humans.map(
           (h, k) => () =>
             h.api.call('updateTask', {
               params: { id: fresh.task.id },
-              body: { title: `Versión ${i} por ${k}`, expectedVersion: fresh.task.version },
+              body: { title: `${RACE} versión ${i} por ${k}`, expectedVersion: fresh.task.version },
             }),
         ),
         'version_mismatch',
       );
       // 3. A change request decided twice at once by its approver.
       const target = await owner.api.call('createTask', {
-        body: { title: `Pedido ${i}`, assignToSelf: true },
+        body: { title: `${RACE} pedido ${i}`, assignToSelf: true },
       });
       const req = await agents[agents.length - 1]!.api.call('requestTaskChange', {
-        body: { taskId: target.task.id, change: { status: 'blocked' }, reason: 'carrera' },
+        body: { taskId: target.task.id, change: { status: 'blocked' }, reason: RACE },
       });
       await race(
         'decideTaskChange: la misma decisión dos veces',
