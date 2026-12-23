@@ -84,7 +84,7 @@ Registro de las decisiones importantes de Pacto. Cada una tiene contexto, opció
 
 **Elegida.** README, documentación, dashboard, mensajes del CLI y textos que se inyectan a los agentes, en español. Identificadores, comentarios de código y mensajes de error del API, en inglés.
 
-**Actualización (PR 4).** El README de la raíz pasó al inglés (commit `80fe2ff`): es la puerta de entrada del proyecto open source. El resto de la documentación, el dashboard, los mensajes del CLI y los textos para los agentes siguen en español.
+**Actualización (PR 4).** El README de la raíz pasó al inglés (commit `80fe2ff`): es la puerta de entrada del proyecto open source. El resto de la documentación, el dashboard, los mensajes del CLI y los textos para los agentes siguen en español. Por la misma razón, `CONTRIBUTING.md` y `SECURITY.md` (PR 6) también están en inglés: GitHub los muestra a quien llega de fuera.
 
 **Alternativas.** Todo en inglés (más alcance, pero ajeno al equipo que lo usa); i18n completo desde la v1 (costo que todavía no se justifica).
 
