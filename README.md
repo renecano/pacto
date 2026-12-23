@@ -45,7 +45,7 @@ Agents use Pacto through an **MCP server** (`pacto mcp`), which works with any M
 
 ## Try it
 
-**In your browser: <https://pacto-demo.vercel.app>.** This is the real dashboard over a scripted hackathon. Approve the contract change, answer the agent's question or write to an agent, and the room reacts. The room is simulated and runs inside the page: no server, no account, and each visitor gets their own. The dashboard is in Spanish.
+**In your browser: <https://pacto-agents.vercel.app>.** This is the real dashboard over a scripted hackathon. Approve the contract change, answer the agent's question or write to an agent, and the room reacts. The room is simulated and runs inside the page: no server, no account, and each visitor gets their own. The dashboard is in Spanish.
 
 **Your own server.** There is no shared public instance. The Fly.io + Turso pipeline is ready and CI tests the production image; [`docs/deploy.md`](docs/deploy.md) has the commands, and Docker works too.
 

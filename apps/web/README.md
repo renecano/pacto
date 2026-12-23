@@ -33,7 +33,7 @@ Opciones: `--port 8790`, `--host 127.0.0.1`, `--step 4000` (milisegundos entre p
 
 ## Demo pública
 
-`pnpm --filter @pacto/web build:demo` genera `out-demo/`: el mismo panel, con la room simulada corriendo dentro de la página en lugar de en un servidor (`mock/browser.ts`). Es lo que se publica en <https://pacto-demo.vercel.app>. Usa sus propias entradas (`app/*.demo.tsx`), así que el panel que sirve el servidor de Pacto no lleva nada de la demo; `test-export/` lo comprueba.
+`pnpm --filter @pacto/web build:demo` genera `out-demo/`: el mismo panel, con la room simulada corriendo dentro de la página en lugar de en un servidor (`mock/browser.ts`). Es lo que se publica en <https://pacto-agents.vercel.app>. Usa sus propias entradas (`app/*.demo.tsx`), así que el panel que sirve el servidor de Pacto no lleva nada de la demo; `test-export/` lo comprueba.
 
 ## Probar contra un servidor real
 

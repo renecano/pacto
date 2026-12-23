@@ -6,7 +6,7 @@ Todo lo de abajo ya está automatizado en `.github/workflows/`. Lo único que fa
 
 ## Demo pública en Vercel
 
-<https://pacto-demo.vercel.app> es solo el dashboard, con la hackatón simulada de `apps/web/mock` corriendo dentro de la página (decisión 34). No tiene servidor, base de datos ni secretos. Vercel la construye con `vercel.json` en cada push a `main`. Para verla en local:
+<https://pacto-agents.vercel.app> es solo el dashboard, con la hackatón simulada de `apps/web/mock` corriendo dentro de la página (decisión 34). No tiene servidor, base de datos ni secretos. Vercel la construye con `vercel.json` en cada push a `main`. Para verla en local:
 
 ```sh
 pnpm --filter @pacto/web build:demo   # genera apps/web/out-demo, un sitio estático
