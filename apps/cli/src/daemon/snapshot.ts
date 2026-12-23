@@ -2,6 +2,7 @@ import { stat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { LIMITS, RepoPath, type FileChange, type RadarReport } from '@pacto/protocol';
 import { analyzeFile, languageForPath, MAX_SOURCE_BYTES, type Extractor } from '@pacto/radar';
+import { AliasResolver } from './aliases.js';
 import { readBlobs, workingCopy, type GitChange } from './git.js';
 
 /** What the daemon reports: no content, only paths, symbols, hashes and imports. */
@@ -28,13 +29,17 @@ interface CacheEntry {
 export class RadarSnapshotter {
   private readonly cache = new Map<string, CacheEntry>();
   private readonly lastClean = new Map<string, FileChange>();
+  private readonly aliases: AliasResolver;
 
   constructor(
     private readonly repoRoot: string,
     private readonly extractor: Extractor,
-  ) {}
+  ) {
+    this.aliases = new AliasResolver(repoRoot);
+  }
 
   async snapshot(): Promise<Snapshot> {
+    this.aliases.reset();
     const wc = await workingCopy(this.repoRoot);
     const valid = wc.changes.filter(
       (c) =>
@@ -122,8 +127,14 @@ export class RadarSnapshotter {
       after,
     });
     if (!hasErrors) {
-      this.lastClean.set(c.path, change);
-      return change;
+      // Aliased imports (`@/api/users`) become relative specifiers, which is
+      // what the server can match against teammates' changed files.
+      const resolved: FileChange = {
+        ...change,
+        imports: change.imports.map((i) => ({ ...i, from: this.aliases.rewrite(c.path, i.from) })),
+      };
+      this.lastClean.set(c.path, resolved);
+      return resolved;
     }
     const prev = this.lastClean.get(c.path);
     if (prev) return { ...prev, status: c.status, previousPath: c.previousPath };

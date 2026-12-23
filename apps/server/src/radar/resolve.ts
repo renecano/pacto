@@ -18,8 +18,10 @@ export function isRelativeSpecifier(spec: string): boolean {
  * Repo paths a relative import may refer to, in the order Node/TypeScript
  * would try them: the exact file, the file with each TS/JS extension, a
  * directory's `index.*`, and the `.ts` source behind a `.js` specifier.
- * Bare specifiers (`zod`, `@/lib/x`) are not resolved: they need the
- * project's package and tsconfig setup, which the server does not see.
+ * Bare specifiers (`zod`) are not resolved: they need the project's package
+ * setup, which the server does not see. tsconfig aliases (`@/lib/x`) arrive
+ * already rewritten as relative specifiers by the daemon, which reads the
+ * project's tsconfig on the laptop (apps/cli/src/daemon/aliases.ts).
  */
 export function importCandidates(importerPath: string, spec: string): string[] {
   if (!isRelativeSpecifier(spec)) return [];

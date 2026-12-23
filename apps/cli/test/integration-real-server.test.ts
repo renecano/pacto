@@ -222,4 +222,61 @@ describe('daemon against the real radar', () => {
       await daemon.stop();
     }
   });
+
+  it('connects an aliased import (@/…) with a teammate changing the imported signature', async () => {
+    // Ana's repo uses a Next.js-style alias; her card starts calling getUser.
+    write(team.repo, 'tsconfig.json', '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }');
+    write(
+      team.repo,
+      'src/web/card.ts',
+      "import type { User } from '@/api/users';\nexport function renderCard(u: User): string {\n  return u.id;\n}\n",
+    );
+    git(team.repo, 'add', '.');
+    git(team.repo, 'commit', '-q', '-m', 'card');
+    const daemon = await startDaemon({
+      project: loadProject(team.repo, team.env)!,
+      log: () => {},
+      debounceMs: 100,
+      rescanMs: 60_000,
+      heartbeatMs: 1_000,
+      backoff: { baseMs: 100, capMs: 500 },
+      extractor,
+    });
+    try {
+      await daemon.ready;
+      write(
+        team.repo,
+        'src/web/card.ts',
+        "import { getUser, type User } from '@/api/users';\nexport async function loadCard(id: string): Promise<string> {\n  return renderCard(await getUser(id));\n}\nexport function renderCard(u: User): string {\n  return u.id;\n}\n",
+      );
+      // Beto, on his laptop, changes getUser's signature.
+      const betoFile = analyzeFile(extractor, {
+        path: 'src/api/users.ts',
+        status: 'modified',
+        before: USERS_TS,
+        after: USERS_TS.replace('getUser(id: string)', 'getUser(id: number)'),
+      }).change;
+      await team.betoAgent.call('radarReport', {
+        body: { clientId: 'wc_beto_laptop_02', files: [betoFile], generatedAt: Date.now() },
+      });
+      const alert = await waitFor(async () =>
+        (await team.ana.call('state')).alerts.find((a) => a.kind === 'dependency_break'),
+      );
+      expect(alert.files.sort()).toEqual(['src/api/users.ts', 'src/web/card.ts'].sort());
+      expect(alert.symbols).toContain('getUser');
+      // What left Ana's laptop is the resolved relative specifier, never the source.
+      const mine = (await team.ana.call('state')).workingSets.find(
+        (w) => w.memberId === team.anaId,
+      )!;
+      const card = mine.files.find((f) => f.path === 'src/web/card.ts')!;
+      expect(card.imports.map((i) => i.from)).toEqual(['../api/users']);
+      expect([...card.imports[0]!.names].sort()).toEqual(['User', 'getUser']);
+      await team.betoAgent.call('radarReport', {
+        body: { clientId: 'wc_beto_laptop_02', files: [], generatedAt: Date.now() + 1 },
+      });
+    } finally {
+      await daemon.stop();
+      git(team.repo, 'checkout', '--', '.');
+    }
+  });
 });

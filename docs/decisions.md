@@ -274,3 +274,24 @@ La reconciliación abre lo que falta (`alert.raised`), resuelve lo que ya no apl
 - **Autenticación.** La autenticación es Trusted Publishing (OIDC, sin token guardado) una vez configurado. Solo la primera publicación usa un token granular de vida corta, que luego se borra.
 
 **Alternativas.** `pnpm publish` desde la carpeta: publica algo distinto de lo que se probó. Probar solo con `node dist/cli.js`: no detecta errores de empaquetado. Un token de npm permanente: es un secreto de larga vida que puede filtrarse.
+
+## 30. Los alias de importación se resuelven en el daemon, no en el servidor
+
+**Contexto.** La regla de dependencias (decisión 16) une el import de un archivo con el archivo que otra persona está cambiando, y el servidor solo resuelve especificadores relativos (`../api/users`). En proyectos Next.js o Vite lo normal es importar con alias de tsconfig (`@/api/users`). El bench del PR 4 lo midió: el caso `1c` (mismo conflicto que `1b`, pero con alias) era un falso negativo.
+
+**Elegida.**
+
+- El daemon lee el `tsconfig.json`/`jsconfig.json` más cercano a cada archivo y sigue `extends`.
+- Aplica `paths` como TypeScript: gana el patrón con el prefijo más largo, y de sus sustituciones la primera que existe en disco.
+- También aplica `baseUrl`, pero solo si el destino existe, así `react` sigue siendo `react`.
+- Reescribe el alias como una ruta relativa al archivo que importa, y solo si el destino queda dentro del repo.
+- Lo que sale de la laptop sigue siendo una ruta del repo; el protocolo y el servidor no cambian.
+- Un config ilegible no resuelve nada.
+
+**Alternativas.**
+
+- **Mandar los `paths` al servidor:** expone más configuración de cada laptop y obliga a cambiar el protocolo.
+- **Resolver con el compilador de TypeScript:** es una dependencia pesada para un daemon que debe correr bien con 8 GB.
+- **Dejarlo como límite documentado:** era un falso negativo medido en el caso más común.
+
+Siguen como límites medidos (casos `1d` y `2d` del bench): las reexportaciones (`export * from`) no se siguen, y el radar solo analiza TS/JS.
