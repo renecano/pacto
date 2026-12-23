@@ -1,0 +1,464 @@
+{
+  "meta": {
+    "date": "2026-12-23",
+    "platform": "win32-x64",
+    "node": "Node v24.12.0",
+    "cpu": "Intel(R) Core(TM) i5-10210U CPU @ 1.60GHz ×8",
+    "mem": "8 GB",
+    "commit": "824659b"
+  },
+  "results": [
+    {
+      "profile": {
+        "id": "equipo",
+        "title": "Equipo grande al ritmo de agentes",
+        "options": {
+          "members": 5,
+          "agentsPerMember": 3,
+          "durationMs": 120000,
+          "thinkMs": [
+            1000,
+            5000
+          ],
+          "seed": 11
+        }
+      },
+      "result": {
+        "members": 5,
+        "agents": 15,
+        "sockets": 20,
+        "durationMs": 123855,
+        "ops": [
+          {
+            "op": "claimTask",
+            "count": 44,
+            "expectedErrors": 0,
+            "unexpectedErrors": 0,
+            "p50": 14.326400000005378,
+            "p95": 24.936600000000908,
+            "max": 33.476599999994505
+          },
+          {
+            "op": "createClaim",
+            "count": 62,
+            "expectedErrors": 0,
+            "unexpectedErrors": 0,
+            "p50": 14.586699999999837,
+            "p95": 25.960500000001048,
+            "max": 51.13670000000002
+          },
+          {
+            "op": "createTask",
+            "count": 79,
+            "expectedErrors": 0,
+            "unexpectedErrors": 0,
+            "p50": 14.226299999994808,
+            "p95": 27.67859999999928,
+            "max": 121.14690000000019
+          },
+          {
+            "op": "decideTaskChange",
+            "count": 35,
+            "expectedErrors": 0,
+            "unexpectedErrors": 0,
+            "p50": 13.062300000005052,
+            "p95": 23.84999999999127,
+            "max": 25.04309999999532
+          },
+          {
+            "op": "proposeChange",
+            "count": 27,
+            "expectedErrors": 0,
+            "unexpectedErrors": 0,
+            "p50": 13.174099999996542,
+            "p95": 38.89119999999821,
+            "max": 78.30559999999969
+          },
+          {
+            "op": "radarReport",
+            "count": 170,
+            "expectedErrors": 0,
+            "unexpectedErrors": 0,
+            "p50": 18.820599999999104,
+            "p95": 32.34470000000147,
+            "max": 144.34559999999965
+          },
+          {
+            "op": "releaseClaim",
+            "count": 19,
+            "expectedErrors": 0,
+            "unexpectedErrors": 0,
+            "p50": 13.855400000000373,
+            "p95": 27.16359999999986,
+            "max": 27.16359999999986
+          },
+          {
+            "op": "requestTaskChange",
+            "count": 35,
+            "expectedErrors": 0,
+            "unexpectedErrors": 0,
+            "p50": 8.47729999999865,
+            "p95": 17.83200000000943,
+            "max": 22.5112999999983
+          },
+          {
+            "op": "reviewProposal",
+            "count": 77,
+            "expectedErrors": 2,
+            "unexpectedErrors": 0,
+            "p50": 7.818599999998696,
+            "p95": 27.260699999998906,
+            "max": 31.906200000000354
+          },
+          {
+            "op": "sendMessage",
+            "count": 86,
+            "expectedErrors": 0,
+            "unexpectedErrors": 0,
+            "p50": 6.415800000002491,
+            "p95": 18.908300000002782,
+            "max": 109.5625
+          },
+          {
+            "op": "updateTask",
+            "count": 38,
+            "expectedErrors": 0,
+            "unexpectedErrors": 0,
+            "p50": 13.716400000004796,
+            "p95": 26.43510000000242,
+            "max": 32.68999999999505
+          }
+        ],
+        "totalOps": 672,
+        "opsPerSecond": 5.425699406564127,
+        "unexpectedErrors": [],
+        "events": 1578,
+        "eventsPerSecond": 12.740704856485406,
+        "eventTypes": {
+          "alert.raised": 311,
+          "alert.resolved": 263,
+          "message.sent": 259,
+          "radar.updated": 164,
+          "task.updated": 113,
+          "task.created": 88,
+          "agent.updated": 84,
+          "proposal.reviewed": 75,
+          "claim.created": 62,
+          "task_change.requested": 38,
+          "task_change.resolved": 38,
+          "proposal.created": 27,
+          "proposal.resolved": 27,
+          "claim.released": 19,
+          "contract.versioned": 10
+        },
+        "deliveries": 31560,
+        "fanoutMs": {
+          "p50": 12,
+          "p95": 25,
+          "p99": 28,
+          "max": 31
+        },
+        "ordering": {
+          "gaps": 0,
+          "duplicates": 0,
+          "outOfOrder": 0
+        },
+        "consistency": {
+          "clientsChecked": 20,
+          "mismatches": []
+        },
+        "races": [
+          {
+            "kind": "claimTask: todos reclaman la misma tarea",
+            "contenders": 15,
+            "winners": 1,
+            "losers": 14,
+            "wrongErrors": []
+          },
+          {
+            "kind": "updateTask: misma expectedVersion",
+            "contenders": 5,
+            "winners": 1,
+            "losers": 4,
+            "wrongErrors": []
+          },
+          {
+            "kind": "decideTaskChange: la misma decisión dos veces",
+            "contenders": 3,
+            "winners": 1,
+            "losers": 2,
+            "wrongErrors": []
+          },
+          {
+            "kind": "claimTask: todos reclaman la misma tarea",
+            "contenders": 15,
+            "winners": 1,
+            "losers": 14,
+            "wrongErrors": []
+          },
+          {
+            "kind": "updateTask: misma expectedVersion",
+            "contenders": 5,
+            "winners": 1,
+            "losers": 4,
+            "wrongErrors": []
+          },
+          {
+            "kind": "decideTaskChange: la misma decisión dos veces",
+            "contenders": 3,
+            "winners": 1,
+            "losers": 2,
+            "wrongErrors": []
+          },
+          {
+            "kind": "claimTask: todos reclaman la misma tarea",
+            "contenders": 15,
+            "winners": 1,
+            "losers": 14,
+            "wrongErrors": []
+          },
+          {
+            "kind": "updateTask: misma expectedVersion",
+            "contenders": 5,
+            "winners": 1,
+            "losers": 4,
+            "wrongErrors": []
+          },
+          {
+            "kind": "decideTaskChange: la misma decisión dos veces",
+            "contenders": 3,
+            "winners": 1,
+            "losers": 2,
+            "wrongErrors": []
+          }
+        ]
+      }
+    },
+    {
+      "profile": {
+        "id": "saturacion",
+        "title": "Saturación: 40 clientes sin pausa",
+        "options": {
+          "members": 10,
+          "agentsPerMember": 3,
+          "durationMs": 60000,
+          "thinkMs": [
+            50,
+            400
+          ],
+          "seed": 12
+        }
+      },
+      "result": {
+        "members": 10,
+        "agents": 30,
+        "sockets": 40,
+        "durationMs": 61699,
+        "ops": [
+          {
+            "op": "claimTask",
+            "count": 262,
+            "expectedErrors": 103,
+            "unexpectedErrors": 0,
+            "p50": 530.7153000000108,
+            "p95": 889.1665999999968,
+            "max": 1136.329700000002
+          },
+          {
+            "op": "createClaim",
+            "count": 220,
+            "expectedErrors": 0,
+            "unexpectedErrors": 0,
+            "p50": 562.0371999999916,
+            "p95": 932.5956000000006,
+            "max": 1015.6330999999773
+          },
+          {
+            "op": "createTask",
+            "count": 305,
+            "expectedErrors": 0,
+            "unexpectedErrors": 0,
+            "p50": 525.3681000000215,
+            "p95": 925.5150999999896,
+            "max": 1054.1498999999894
+          },
+          {
+            "op": "decideTaskChange",
+            "count": 119,
+            "expectedErrors": 2,
+            "unexpectedErrors": 0,
+            "p50": 522.1808000000019,
+            "p95": 923.0252000000037,
+            "max": 973.1951999999874
+          },
+          {
+            "op": "proposeChange",
+            "count": 117,
+            "expectedErrors": 9,
+            "unexpectedErrors": 0,
+            "p50": 525.3860999999742,
+            "p95": 862.7648000000045,
+            "max": 1023.1214000000036
+          },
+          {
+            "op": "radarReport",
+            "count": 659,
+            "expectedErrors": 0,
+            "unexpectedErrors": 0,
+            "p50": 523.191599999991,
+            "p95": 929.1559000000125,
+            "max": 1126.5429000000004
+          },
+          {
+            "op": "releaseClaim",
+            "count": 81,
+            "expectedErrors": 0,
+            "unexpectedErrors": 0,
+            "p50": 612.9531000000134,
+            "p95": 868.8635999999824,
+            "max": 1001.8827000000165
+          },
+          {
+            "op": "requestTaskChange",
+            "count": 124,
+            "expectedErrors": 0,
+            "unexpectedErrors": 0,
+            "p50": 568.7651999999944,
+            "p95": 910.9506999999867,
+            "max": 1002.3010999999824
+          },
+          {
+            "op": "reviewProposal",
+            "count": 702,
+            "expectedErrors": 373,
+            "unexpectedErrors": 0,
+            "p50": 512.7260999999999,
+            "p95": 942.0610999999917,
+            "max": 1017.1662000000069
+          },
+          {
+            "op": "sendMessage",
+            "count": 369,
+            "expectedErrors": 0,
+            "unexpectedErrors": 0,
+            "p50": 497.9662000000244,
+            "p95": 892.9766999999993,
+            "max": 1438.6827000000048
+          },
+          {
+            "op": "updateTask",
+            "count": 276,
+            "expectedErrors": 1,
+            "unexpectedErrors": 0,
+            "p50": 593.4955999999947,
+            "p95": 899.4365000000107,
+            "max": 1432.0443000000087
+          }
+        ],
+        "totalOps": 3234,
+        "opsPerSecond": 52.41576038509538,
+        "unexpectedErrors": [],
+        "events": 10853,
+        "eventsPerSecond": 175.90236470607303,
+        "eventTypes": {
+          "alert.raised": 3416,
+          "alert.resolved": 3026,
+          "message.sent": 1543,
+          "radar.updated": 641,
+          "task.updated": 514,
+          "proposal.reviewed": 329,
+          "task.created": 314,
+          "agent.updated": 303,
+          "claim.created": 220,
+          "task_change.requested": 127,
+          "task_change.resolved": 120,
+          "proposal.created": 108,
+          "proposal.resolved": 104,
+          "claim.released": 81,
+          "contract.versioned": 7
+        },
+        "deliveries": 434120,
+        "fanoutMs": {
+          "p50": 30,
+          "p95": 66,
+          "p99": 83,
+          "max": 112
+        },
+        "ordering": {
+          "gaps": 0,
+          "duplicates": 0,
+          "outOfOrder": 0
+        },
+        "consistency": {
+          "clientsChecked": 40,
+          "mismatches": []
+        },
+        "races": [
+          {
+            "kind": "claimTask: todos reclaman la misma tarea",
+            "contenders": 30,
+            "winners": 1,
+            "losers": 29,
+            "wrongErrors": []
+          },
+          {
+            "kind": "updateTask: misma expectedVersion",
+            "contenders": 10,
+            "winners": 1,
+            "losers": 9,
+            "wrongErrors": []
+          },
+          {
+            "kind": "decideTaskChange: la misma decisión dos veces",
+            "contenders": 3,
+            "winners": 1,
+            "losers": 2,
+            "wrongErrors": []
+          },
+          {
+            "kind": "claimTask: todos reclaman la misma tarea",
+            "contenders": 30,
+            "winners": 1,
+            "losers": 29,
+            "wrongErrors": []
+          },
+          {
+            "kind": "updateTask: misma expectedVersion",
+            "contenders": 10,
+            "winners": 1,
+            "losers": 9,
+            "wrongErrors": []
+          },
+          {
+            "kind": "decideTaskChange: la misma decisión dos veces",
+            "contenders": 3,
+            "winners": 1,
+            "losers": 2,
+            "wrongErrors": []
+          },
+          {
+            "kind": "claimTask: todos reclaman la misma tarea",
+            "contenders": 30,
+            "winners": 1,
+            "losers": 29,
+            "wrongErrors": []
+          },
+          {
+            "kind": "updateTask: misma expectedVersion",
+            "contenders": 10,
+            "winners": 1,
+            "losers": 9,
+            "wrongErrors": []
+          },
+          {
+            "kind": "decideTaskChange: la misma decisión dos veces",
+            "contenders": 3,
+            "winners": 1,
+            "losers": 2,
+            "wrongErrors": []
+          }
+        ]
+      }
+    }
+  ]
+}

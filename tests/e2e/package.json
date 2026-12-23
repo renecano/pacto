@@ -13,6 +13,7 @@
     "@pacto/protocol": "workspace:*"
   },
   "exports": {
-    "./harness": "./src/harness.ts"
+    "./harness": "./src/harness.ts",
+    "./sim": "./src/sim.ts"
   }
 }
