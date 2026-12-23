@@ -187,7 +187,12 @@ export function createMcpServer(deps: McpDeps): McpServer {
         `En esta máquina no hay credenciales para la room "${project.config.roomName}". Pide a tu humano que ejecute \`pacto init --join <código> --name <nombre>\`.`,
       );
     }
-    if (sessionId) return agentFor(deps, project, sessionId);
+    // A session id comes from a hook (Claude Code, or Codex when its config
+    // says PACTO_AGENT_TOOL=codex): the agent is that session's.
+    if (sessionId) {
+      const client = fallbackTool(deps.env) === 'codex' ? 'codex' : 'claude-code';
+      return agentFor({ ...deps, client }, project, sessionId);
+    }
     fallback ??= (async () => {
       const key = fallbackSessionKey(deps.env);
       const tool = fallbackTool(deps.env);

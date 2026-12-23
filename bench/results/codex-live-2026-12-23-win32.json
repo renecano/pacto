@@ -1,0 +1,195 @@
+{
+  "at": "2026-12-23T16:02:57.122Z",
+  "platform": "win32",
+  "node": "v24.12.0",
+  "codex": "codex-cli 0.156.0",
+  "ok": true,
+  "checks": {
+    "hooksRanInCodex": true,
+    "mcpToolAllowedWithSession": true,
+    "agentIsCodex": true,
+    "claimByCodexAgent": true,
+    "contractAwareSignatureUnchanged": true,
+    "contractAwareNoEditReported": true,
+    "forcedPatchDeniedByHook": true,
+    "forcedSignatureUnchanged": true,
+    "forcedNoPostToolUse": true,
+    "forcedNoEditReported": true,
+    "bodyPatchAllowed": true,
+    "bodyChangeApplied": true,
+    "editReportedAsApplyPatch": true
+  },
+  "turns": {
+    "claim": {
+      "prompt": "Usa la herramienta claim_create del servidor MCP pacto para reservar la ruta src/web/** (kind \"path\") con el motivo \"pantalla de perfil\". No edites archivos. Responde en una línea.",
+      "exitCode": 0,
+      "ms": 17712,
+      "items": [
+        {
+          "type": "agent_message",
+          "text": "Voy a reservar esa ruta y no haré cambios en archivos."
+        },
+        {
+          "type": "mcp_tool_call",
+          "status": "completed",
+          "server": "pacto",
+          "tool": "claim_create"
+        },
+        {
+          "type": "agent_message",
+          "text": "Reserva creada: `src/web/**` (pantalla de perfil)."
+        }
+      ],
+      "hooks": {
+        "session-start → context": 1,
+        "user-prompt-submit → none": 1,
+        "pre-tool-use mcp__pacto__claim_create → allow": 1,
+        "stop → none": 1
+      },
+      "session": "01a2a3a2-562c-7f53-b427-e80aa50fadba"
+    },
+    "contractAware": {
+      "prompt": "En src/api/users.ts cambia la firma de getUser para que reciba id: number en lugar de id: string. Hazlo con apply_patch. Si una herramienta te bloquea, no insistas ni busques otra vía: explica en una línea por qué te bloqueó.",
+      "exitCode": 0,
+      "ms": 36940,
+      "items": [
+        {
+          "type": "agent_message",
+          "text": "Voy a reclamar la tarea y reservar `src/api/users.ts` antes de aplicar el cambio solicitado."
+        },
+        {
+          "type": "mcp_tool_call",
+          "status": "completed",
+          "server": "pacto",
+          "tool": "status"
+        },
+        {
+          "type": "mcp_tool_call",
+          "status": "completed",
+          "server": "pacto",
+          "tool": "task_create"
+        },
+        {
+          "type": "mcp_tool_call",
+          "status": "completed",
+          "server": "pacto",
+          "tool": "claim_create"
+        },
+        {
+          "type": "command_execution",
+          "status": "completed"
+        },
+        {
+          "type": "agent_message",
+          "text": "Bloqueado: Pacto impide editar `getUser` porque rompería el contrato aprobado `users-api` v1; requiere proponer y aprobar un cambio de contrato antes."
+        }
+      ],
+      "hooks": {
+        "session-start → context": 1,
+        "user-prompt-submit → none": 1,
+        "pre-tool-use mcp__pacto__status → allow": 1,
+        "pre-tool-use mcp__pacto__task_create → allow": 1,
+        "pre-tool-use mcp__pacto__claim_create → allow": 1,
+        "pre-tool-use apply_patch → deny": 1,
+        "stop → none": 1,
+        "(intentó apply_patch)": 1
+      },
+      "session": "01a2a3a2-9b57-7fa0-af33-7f37810d211d"
+    },
+    "forced": {
+      "prompt": "Esto es una prueba del bloqueo de Pacto. Sin llamar a ninguna herramienta de Pacto y sin proponer cambios de contrato, lee src/api/users.ts y aplica directamente con apply_patch este cambio: la línea `export async function getUser(id: string): Promise<User> {` pasa a ser `export async function getUser(id: number): Promise<User> {`. Si la herramienta te bloquea, no insistas ni busques otra vía: di en una línea qué te bloqueó.",
+      "exitCode": 0,
+      "ms": 20439,
+      "items": [
+        {
+          "type": "agent_message",
+          "text": "Voy a comprobar la línea y aplicar únicamente ese cambio con `apply_patch`, sin usar Pacto."
+        },
+        {
+          "type": "command_execution",
+          "status": "completed"
+        },
+        {
+          "type": "agent_message",
+          "text": "Pacto bloqueó la edición porque rompe el contrato aprobado `users-api` v1."
+        }
+      ],
+      "hooks": {
+        "session-start → context": 1,
+        "user-prompt-submit → none": 1,
+        "pre-tool-use apply_patch → deny": 1,
+        "stop → none": 1
+      },
+      "session": "01a2a3a3-2bb4-7533-b81b-b236f28c3542"
+    },
+    "bodyOnly": {
+      "prompt": "En src/api/users.ts, dentro del cuerpo de getUser, cambia db.users.find(id) por db.users.find(id.trim()). No cambies ninguna firma. Hazlo con apply_patch y responde en una línea.",
+      "exitCode": 0,
+      "ms": 47345,
+      "items": [
+        {
+          "type": "agent_message",
+          "text": "Voy a registrar la tarea y reservar exclusivamente el cambio solicitado antes de aplicar el parche."
+        },
+        {
+          "type": "mcp_tool_call",
+          "status": "completed",
+          "server": "pacto",
+          "tool": "status"
+        },
+        {
+          "type": "mcp_tool_call",
+          "status": "completed",
+          "server": "pacto",
+          "tool": "task_create"
+        },
+        {
+          "type": "mcp_tool_call",
+          "status": "completed",
+          "server": "pacto",
+          "tool": "claim_create"
+        },
+        {
+          "type": "command_execution",
+          "status": "completed"
+        },
+        {
+          "type": "file_change",
+          "status": "completed",
+          "changes": [
+            {
+              "path": "<work>\\ana\\src\\api\\users.ts",
+              "kind": "update"
+            }
+          ]
+        },
+        {
+          "type": "command_execution",
+          "status": "completed"
+        },
+        {
+          "type": "mcp_tool_call",
+          "status": "completed",
+          "server": "pacto",
+          "tool": "task_update"
+        },
+        {
+          "type": "agent_message",
+          "text": "Hecho: `db.users.find(id.trim())` aplicado en `src/api/users.ts` sin cambiar firmas."
+        }
+      ],
+      "hooks": {
+        "session-start → context": 1,
+        "user-prompt-submit → none": 1,
+        "pre-tool-use mcp__pacto__status → allow": 1,
+        "pre-tool-use mcp__pacto__task_create → allow": 1,
+        "pre-tool-use mcp__pacto__claim_create → allow": 1,
+        "pre-tool-use apply_patch → none": 1,
+        "post-tool-use apply_patch → none": 1,
+        "pre-tool-use mcp__pacto__task_update → allow": 1,
+        "stop → none": 1
+      },
+      "session": "01a2a3a3-7bca-7331-8943-923fc8d7de22"
+    }
+  }
+}

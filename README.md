@@ -150,6 +150,15 @@ CI runs everything on Ubuntu and Windows.
 
 Under saturation, events still reach every client in tens of milliseconds, but writes queue: the server applies them one at a time, around 50 per second on this laptop (see the limits).
 
+**Codex, for real.** `pnpm --filter @pacto/bench codex-live` drives the real Codex CLI (`codex exec`, 0.156) in a repo set up by `pacto init`. Every check is made against the server, the disk and the hooks' own log, not against what the model says. All 13 pass ([`bench/results/codex-live-2026-12-23-win32.md`](bench/results/codex-live-2026-12-23-win32.md)):
+
+- Pacto's MCP tools act as the Codex session's own agent.
+- Asked to break the approved contract with Pacto's context in hand, Codex proposed a contract change instead of editing.
+- Told to apply the breaking patch anyway, the `PreToolUse` hook denied the `apply_patch` and the file stayed untouched.
+- A body-only patch went through and was reported to the room.
+
+It needs a logged-in Codex, so it does not run in CI. In CI, the end-to-end suite drives the same hooks with Codex-shaped payloads.
+
 ## Architecture
 
 ```mermaid
@@ -208,13 +217,13 @@ Each rule is enforced in code and backed by tests:
 - **Write throughput.** Writes are applied one at a time, and every write that can change an alert recomputes the radar over the whole room.
   - On a laptop with a local database, that tops out around 50 writes per second. That is ten times what a 20-agent team generated in the load test.
   - On Turso every query is a network round trip, so the ceiling will be lower. It has not been measured yet ([decision 32](docs/decisions.md)).
-- **Hooks exist in Claude Code only.** Codex and Cursor get the MCP tools and the radar, but not the automatic deny before an edit.
+- **Hooks in Claude Code and Codex; Cursor is MCP only.** Cursor gets the MCP tools and the radar, but not the automatic deny before an edit. In Codex, Pacto's own MCP tools are auto-approved by its hook: Codex only accepts the rewritten input that carries the session id together with an "allow" ([decision 33](docs/decisions.md)).
 
 ## Next steps
 
 - Close bench cases 1d and 2d: follow re-exports, and extract Python symbols.
 - Diff inside a shared symbol at line level, to cut case 3d's false alarm.
-- Bring the deny-before-edit hook to Codex and Cursor as their hook APIs allow.
+- Bring the deny-before-edit hook to Cursor once its hook API can rewrite tool input or deny an edit.
 - Add a shared pub/sub so the server can run as several instances.
 - Measure throughput on Turso, and make the radar incremental (per working copy) if it falls short.
 

@@ -2,11 +2,13 @@ import { createExtractor, type Extractor } from '@pacto/radar';
 import { z } from 'zod';
 import { redactTokens } from '../errors.js';
 import {
+  HOOK_CLIENTS,
   HOOK_REQUEST_TIMEOUT_MS,
   describeFailure,
   hookProject,
   isUnavailable,
   rateLimitedWarning,
+  type HookClient,
   type HookDeps,
   type HookOutput,
 } from './common.js';
@@ -32,9 +34,29 @@ export function isHookEvent(name: string): name is HookEvent {
 /** Hard cap for a whole hook run; Claude Code's own timeout is higher (see init). */
 export const HOOK_DEADLINE_MS = 8_000;
 
-export function defaultHookDeps(env: NodeJS.ProcessEnv = process.env): HookDeps {
+export function isHookClient(name: string): name is HookClient {
+  return (HOOK_CLIENTS as readonly string[]).includes(name);
+}
+
+/**
+ * Hook output as JSON with every non-ASCII character escaped (\uXXXX). The
+ * same JSON value, but it survives any shell or code page between the hook
+ * and the tool: Codex on Windows runs hooks through Windows PowerShell.
+ */
+export function hookJson(value: unknown): string {
+  return JSON.stringify(value).replace(
+    /[\u007f-\uffff]/g,
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
+}
+
+export function defaultHookDeps(
+  env: NodeJS.ProcessEnv = process.env,
+  client: HookClient = 'claude-code',
+): HookDeps {
   let extractor: Promise<Extractor> | null = null;
   return {
+    client,
     env,
     cwd: process.cwd(),
     timeoutMs: HOOK_REQUEST_TIMEOUT_MS,
@@ -43,6 +65,43 @@ export function defaultHookDeps(env: NodeJS.ProcessEnv = process.env): HookDeps 
 }
 
 const Peek = z.looseObject({ session_id: z.string().optional(), cwd: z.string().optional() });
+
+/**
+ * One line for PACTO_HOOK_LOG, a local record of what each hook decided (to
+ * see why an edit was blocked, or to prove a hook ran). Metadata only: never
+ * the payload, the prompt or the reason text, which can quote code.
+ */
+export function hookLogLine(
+  event: HookEvent,
+  client: HookClient,
+  stdin: string,
+  result: HookOutput | null,
+  now: Date = new Date(),
+): string {
+  let tool: string | null = null;
+  let session: string | null = null;
+  try {
+    const raw = JSON.parse(stdin) as { tool_name?: unknown; session_id?: unknown };
+    if (typeof raw.tool_name === 'string') tool = raw.tool_name.slice(0, 100);
+    if (typeof raw.session_id === 'string') session = raw.session_id.slice(0, 200);
+  } catch {
+    // not JSON: logged without tool or session
+  }
+  const h = result?.hookSpecificOutput as
+    | { permissionDecision?: unknown; additionalContext?: unknown; updatedInput?: unknown }
+    | undefined;
+  const outcome =
+    typeof h?.permissionDecision === 'string'
+      ? h.permissionDecision
+      : h?.updatedInput !== undefined
+        ? 'updated-input'
+        : h?.additionalContext !== undefined
+          ? 'context'
+          : result?.systemMessage !== undefined
+            ? 'message'
+            : 'none';
+  return `${JSON.stringify({ at: now.toISOString(), event, client, session, tool, outcome })}\n`;
+}
 
 /**
  * Run one hook. FAIL-OPEN: whatever happens (server down, slow, invalid
