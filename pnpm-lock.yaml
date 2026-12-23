@@ -350,6 +350,19 @@ importers:
         specifier: ^8.23.4
         version: 8.23.4
 
+  bench:
+    dependencies:
+      '@pacto/e2e':
+        specifier: workspace:*
+        version: link:../tests/e2e
+      '@pacto/protocol':
+        specifier: workspace:*
+        version: link:../packages/protocol
+    devDependencies:
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
+
   packages/protocol:
     dependencies:
       picomatch:

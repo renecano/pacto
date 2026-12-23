@@ -214,9 +214,17 @@ export interface RunningDaemon {
   stop(): Promise<void>;
 }
 
-export function startDaemon(cli: InstalledCli, repo: string, home: string): RunningDaemon {
+/** `debounceMs: null` runs the daemon with its default debounce, as a user would. */
+export function startDaemon(
+  cli: InstalledCli,
+  repo: string,
+  home: string,
+  opts: { debounceMs?: number | null } = {},
+): RunningDaemon {
   const lines: string[] = [];
-  const child = spawn(process.execPath, [cli.bin, 'daemon', '--debounce', '100'], {
+  const debounce = opts.debounceMs === undefined ? 100 : opts.debounceMs;
+  const args = [cli.bin, 'daemon', ...(debounce === null ? [] : ['--debounce', String(debounce)])];
+  const child = spawn(process.execPath, args, {
     cwd: repo,
     env: childEnv({ PACTO_HOME: home }),
     stdio: ['ignore', 'pipe', 'pipe'],

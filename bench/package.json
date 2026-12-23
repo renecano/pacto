@@ -1,0 +1,20 @@
+{
+  "name": "@pacto/bench",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reproducible scenarios: Pacto vs plain git on time to detect, conflicts reaching merge, false positives and false negatives.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "bench": "tsx src/run.ts",
+    "bench:ci": "tsx src/run.ts --reps 1 --out results/ci",
+    "demo": "tsx src/demo.ts"
+  },
+  "dependencies": {
+    "@pacto/e2e": "workspace:*",
+    "@pacto/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.16"
+  }
+}

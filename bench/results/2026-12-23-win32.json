@@ -1,0 +1,1069 @@
+{
+  "meta": {
+    "date": "2026-12-23T00:24:26.711Z",
+    "platform": "win32-x64",
+    "node": "v24.12.0",
+    "cpu": "Intel(R) Core(TM) i5-10210U CPU @ 1.60GHz ×8",
+    "commit": "c59d3ee",
+    "reps": 5,
+    "windowMs": 10000,
+    "gapMs": 1500,
+    "daemonDebounce": "por defecto del CLI (400 ms)"
+  },
+  "scenarios": {
+    "api-desalineada": "Front y back desalineados en la API",
+    "mismo-simbolo": "Dos agentes editan el mismo símbolo",
+    "sin-conflicto": "Archivos o símbolos distintos, sin conflicto real (falsas alarmas)"
+  },
+  "cases": [
+    {
+      "id": "1a-contrato-renombra-campo",
+      "scenario": "api-desalineada",
+      "title": "El back renombra un campo del contrato mientras el front empieza a usarlo",
+      "note": "Cada rama compila sola; juntas, el front lee user.name, que ya no existe. Git las fusiona sin conflicto.",
+      "clients": 2,
+      "truth": "conflict",
+      "truthReason": "combinadas no compilan: src/web/profile.ts(4,22): error TS2339: Property 'name' does not exist on type 'User'.",
+      "git": {
+        "textualConflict": false,
+        "conflictFiles": [],
+        "buildBrokenAfterMerge": true,
+        "outcome": "FN"
+      },
+      "pacto": {
+        "runs": [
+          {
+            "detected": true,
+            "detectMs": 590,
+            "mechanism": "deny",
+            "denies": [
+              {
+                "client": "beto",
+                "ms": 590
+              }
+            ],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 579,
+            "mechanism": "deny",
+            "denies": [
+              {
+                "client": "beto",
+                "ms": 579
+              }
+            ],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 555,
+            "mechanism": "deny",
+            "denies": [
+              {
+                "client": "beto",
+                "ms": 555
+              }
+            ],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 569,
+            "mechanism": "deny",
+            "denies": [
+              {
+                "client": "beto",
+                "ms": 569
+              }
+            ],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 591,
+            "mechanism": "deny",
+            "denies": [
+              {
+                "client": "beto",
+                "ms": 591
+              }
+            ],
+            "alerts": [],
+            "earlyAlerts": 0
+          }
+        ],
+        "outcomes": [
+          "TP",
+          "TP",
+          "TP",
+          "TP",
+          "TP"
+        ],
+        "infraRetries": []
+      }
+    },
+    {
+      "id": "1b-firma-cambia-consumidor-activo",
+      "scenario": "api-desalineada",
+      "title": "El back cambia la firma de getUser mientras el front empieza a llamarla (sin contrato)",
+      "note": "Sin contrato: lo detecta la regla de dependencias, porque el archivo del front importa getUser y también tiene cambios.",
+      "clients": 2,
+      "truth": "conflict",
+      "truthReason": "combinadas no compilan: src/web/profile.ts(4,38): error TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.",
+      "git": {
+        "textualConflict": false,
+        "conflictFiles": [],
+        "buildBrokenAfterMerge": true,
+        "outcome": "FN"
+      },
+      "pacto": {
+        "runs": [
+          {
+            "detected": true,
+            "detectMs": 1355,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "dependency_break",
+                "severity": "warning",
+                "ms": 1355,
+                "title": "Beto cambia getUser en src/api/users.ts, que Ana usa"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1250,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "dependency_break",
+                "severity": "warning",
+                "ms": 1250,
+                "title": "Beto cambia getUser en src/api/users.ts, que Ana usa"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1465,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "dependency_break",
+                "severity": "warning",
+                "ms": 1465,
+                "title": "Beto cambia getUser en src/api/users.ts, que Ana usa"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1234,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "dependency_break",
+                "severity": "warning",
+                "ms": 1234,
+                "title": "Beto cambia getUser en src/api/users.ts, que Ana usa"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1450,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "dependency_break",
+                "severity": "warning",
+                "ms": 1450,
+                "title": "Beto cambia getUser en src/api/users.ts, que Ana usa"
+              }
+            ],
+            "earlyAlerts": 0
+          }
+        ],
+        "outcomes": [
+          "TP",
+          "TP",
+          "TP",
+          "TP",
+          "TP"
+        ],
+        "infraRetries": []
+      }
+    },
+    {
+      "id": "1c-firma-cambia-import-con-alias",
+      "scenario": "api-desalineada",
+      "title": "Igual que 1b, pero el front importa con el alias @/ de tsconfig",
+      "note": "El front importa con el alias `@/api/users` de tsconfig. El daemon traduce el alias a una ruta relativa con el tsconfig del repo, así que la regla de dependencias lo conecta (antes de esta versión era un falso negativo).",
+      "clients": 2,
+      "truth": "conflict",
+      "truthReason": "combinadas no compilan: src/web/card.ts(4,35): error TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.",
+      "git": {
+        "textualConflict": false,
+        "conflictFiles": [],
+        "buildBrokenAfterMerge": true,
+        "outcome": "FN"
+      },
+      "pacto": {
+        "runs": [
+          {
+            "detected": true,
+            "detectMs": 1308,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "dependency_break",
+                "severity": "warning",
+                "ms": 1308,
+                "title": "Beto cambia getUser en src/api/users.ts, que Ana usa"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1463,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "dependency_break",
+                "severity": "warning",
+                "ms": 1463,
+                "title": "Beto cambia getUser en src/api/users.ts, que Ana usa"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1342,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "dependency_break",
+                "severity": "warning",
+                "ms": 1342,
+                "title": "Beto cambia getUser en src/api/users.ts, que Ana usa"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1386,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "dependency_break",
+                "severity": "warning",
+                "ms": 1386,
+                "title": "Beto cambia getUser en src/api/users.ts, que Ana usa"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1285,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "dependency_break",
+                "severity": "warning",
+                "ms": 1285,
+                "title": "Beto cambia getUser en src/api/users.ts, que Ana usa"
+              }
+            ],
+            "earlyAlerts": 0
+          }
+        ],
+        "outcomes": [
+          "TP",
+          "TP",
+          "TP",
+          "TP",
+          "TP"
+        ],
+        "infraRetries": []
+      }
+    },
+    {
+      "id": "1d-firma-cambia-via-barrel",
+      "scenario": "api-desalineada",
+      "title": "Igual que 1b, pero el front importa desde un barrel (`../api`, que reexporta users)",
+      "note": "Falso negativo esperado (límite de v1): el radar no sigue reexportaciones (`export * from`), así que no une el import del barrel con el archivo que cambia.",
+      "clients": 2,
+      "truth": "conflict",
+      "truthReason": "combinadas no compilan: src/web/header.ts(4,37): error TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.",
+      "git": {
+        "textualConflict": false,
+        "conflictFiles": [],
+        "buildBrokenAfterMerge": true,
+        "outcome": "FN"
+      },
+      "pacto": {
+        "runs": [
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          }
+        ],
+        "outcomes": [
+          "FN",
+          "FN",
+          "FN",
+          "FN",
+          "FN"
+        ],
+        "infraRetries": []
+      }
+    },
+    {
+      "id": "2a-misma-linea-misma-funcion",
+      "scenario": "mismo-simbolo",
+      "title": "Dos agentes cambian la misma línea de getUser",
+      "note": "Conflicto textual clásico: git lo ve, pero recién en el merge.",
+      "clients": 2,
+      "truth": "conflict",
+      "truthReason": "las ediciones se pisan: src/api/users.ts ya no contiene el texto que otra edición cambió",
+      "git": {
+        "textualConflict": true,
+        "conflictFiles": [
+          "src/api/users.ts"
+        ],
+        "buildBrokenAfterMerge": null,
+        "outcome": "TP"
+      },
+      "pacto": {
+        "runs": [
+          {
+            "detected": true,
+            "detectMs": 1233,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1233,
+                "title": "Ana y Beto modifican getUser en src/api/users.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1240,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1240,
+                "title": "Ana y Beto modifican getUser en src/api/users.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1385,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1385,
+                "title": "Beto y Ana modifican getUser en src/api/users.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1287,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1287,
+                "title": "Beto y Ana modifican getUser en src/api/users.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1414,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1414,
+                "title": "Ana y Beto modifican getUser en src/api/users.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          }
+        ],
+        "outcomes": [
+          "TP",
+          "TP",
+          "TP",
+          "TP",
+          "TP"
+        ],
+        "infraRetries": []
+      }
+    },
+    {
+      "id": "2b-mismo-metodo-de-clase",
+      "scenario": "mismo-simbolo",
+      "title": "Dos agentes cambian la misma línea de Cart.addItem",
+      "note": "Lo mismo dentro de una clase: el radar trabaja por método.",
+      "clients": 2,
+      "truth": "conflict",
+      "truthReason": "las ediciones se pisan: src/api/cart.ts ya no contiene el texto que otra edición cambió",
+      "git": {
+        "textualConflict": true,
+        "conflictFiles": [
+          "src/api/cart.ts"
+        ],
+        "buildBrokenAfterMerge": null,
+        "outcome": "TP"
+      },
+      "pacto": {
+        "runs": [
+          {
+            "detected": true,
+            "detectMs": 1321,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1321,
+                "title": "Ana y Beto modifican Cart.addItem en src/api/cart.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1252,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1252,
+                "title": "Beto y Ana modifican Cart.addItem en src/api/cart.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1212,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1212,
+                "title": "Ana y Beto modifican Cart.addItem en src/api/cart.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1224,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1224,
+                "title": "Ana y Beto modifican Cart.addItem en src/api/cart.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1231,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1231,
+                "title": "Beto y Ana modifican Cart.addItem en src/api/cart.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          }
+        ],
+        "outcomes": [
+          "TP",
+          "TP",
+          "TP",
+          "TP",
+          "TP"
+        ],
+        "infraRetries": []
+      }
+    },
+    {
+      "id": "2c-mismo-tipo-campos-distintos",
+      "scenario": "mismo-simbolo",
+      "title": "Dos agentes agregan campos opcionales distintos a User en el mismo lugar",
+      "note": "Falso positivo esperado de ambos: git ve conflicto textual (misma posición) y Pacto ve dos cambios de firma de User. Combinados, compilan.",
+      "clients": 2,
+      "truth": "independent",
+      "truthReason": "combinadas aplican y compilan",
+      "git": {
+        "textualConflict": true,
+        "conflictFiles": [
+          "src/api/users.ts"
+        ],
+        "buildBrokenAfterMerge": null,
+        "outcome": "FP"
+      },
+      "pacto": {
+        "runs": [
+          {
+            "detected": true,
+            "detectMs": 1311,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1311,
+                "title": "Beto y Ana modifican User en src/api/users.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1387,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1387,
+                "title": "Beto y Ana modifican User en src/api/users.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1304,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1304,
+                "title": "Ana y Beto modifican User en src/api/users.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1248,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1248,
+                "title": "Ana y Beto modifican User en src/api/users.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1685,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1685,
+                "title": "Beto y Ana modifican User en src/api/users.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          }
+        ],
+        "outcomes": [
+          "FP",
+          "FP",
+          "FP",
+          "FP",
+          "FP"
+        ],
+        "infraRetries": []
+      }
+    },
+    {
+      "id": "2d-misma-linea-en-python",
+      "scenario": "mismo-simbolo",
+      "title": "Dos agentes cambian la misma línea de una función de Python",
+      "note": "Falso negativo esperado (límite de v1): el radar solo analiza TS/JS; de un .py solo ve que el archivo cambió, sin símbolos. Git sí lo ve en el merge.",
+      "clients": 2,
+      "truth": "conflict",
+      "truthReason": "las ediciones se pisan: src/ml/score.py ya no contiene el texto que otra edición cambió",
+      "git": {
+        "textualConflict": true,
+        "conflictFiles": [
+          "src/ml/score.py"
+        ],
+        "buildBrokenAfterMerge": null,
+        "outcome": "TP"
+      },
+      "pacto": {
+        "runs": [
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          }
+        ],
+        "outcomes": [
+          "FN",
+          "FN",
+          "FN",
+          "FN",
+          "FN"
+        ],
+        "infraRetries": []
+      }
+    },
+    {
+      "id": "3a-archivos-distintos",
+      "scenario": "sin-conflicto",
+      "title": "Tres agentes, tres archivos distintos",
+      "note": "El caso más común en una hackatón: no debe sonar nada.",
+      "clients": 3,
+      "truth": "independent",
+      "truthReason": "combinadas aplican y compilan",
+      "git": {
+        "textualConflict": false,
+        "conflictFiles": [],
+        "buildBrokenAfterMerge": false,
+        "outcome": "TN"
+      },
+      "pacto": {
+        "runs": [
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          }
+        ],
+        "outcomes": [
+          "TN",
+          "TN",
+          "TN",
+          "TN",
+          "TN"
+        ],
+        "infraRetries": []
+      }
+    },
+    {
+      "id": "3b-mismo-archivo-funciones-lejanas",
+      "scenario": "sin-conflicto",
+      "title": "Mismo archivo, funciones distintas y separadas",
+      "note": "Granularidad de símbolo: el mismo archivo no es motivo de alerta.",
+      "clients": 2,
+      "truth": "independent",
+      "truthReason": "combinadas aplican y compilan",
+      "git": {
+        "textualConflict": false,
+        "conflictFiles": [],
+        "buildBrokenAfterMerge": false,
+        "outcome": "TN"
+      },
+      "pacto": {
+        "runs": [
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          }
+        ],
+        "outcomes": [
+          "TN",
+          "TN",
+          "TN",
+          "TN",
+          "TN"
+        ],
+        "infraRetries": []
+      }
+    },
+    {
+      "id": "3c-mismo-archivo-lineas-adyacentes",
+      "scenario": "sin-conflicto",
+      "title": "Funciones distintas en líneas contiguas (más un tercer agente en otro archivo)",
+      "note": "Git marca conflicto por cercanía de líneas aunque los cambios son independientes; Pacto compara símbolos.",
+      "clients": 3,
+      "truth": "independent",
+      "truthReason": "combinadas aplican y compilan",
+      "git": {
+        "textualConflict": true,
+        "conflictFiles": [
+          "src/lib/format.ts"
+        ],
+        "buildBrokenAfterMerge": null,
+        "outcome": "FP"
+      },
+      "pacto": {
+        "runs": [
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": false,
+            "detectMs": null,
+            "mechanism": null,
+            "denies": [],
+            "alerts": [],
+            "earlyAlerts": 0
+          }
+        ],
+        "outcomes": [
+          "TN",
+          "TN",
+          "TN",
+          "TN",
+          "TN"
+        ],
+        "infraRetries": []
+      }
+    },
+    {
+      "id": "3d-misma-funcion-lineas-separadas",
+      "scenario": "sin-conflicto",
+      "title": "Misma función, líneas distintas que git fusiona y compilan",
+      "note": "Falso positivo esperado de Pacto: avisa porque dos personas cambian getUser a la vez, aunque git fusiona limpio.",
+      "clients": 2,
+      "truth": "independent",
+      "truthReason": "combinadas aplican y compilan",
+      "git": {
+        "textualConflict": false,
+        "conflictFiles": [],
+        "buildBrokenAfterMerge": false,
+        "outcome": "TN"
+      },
+      "pacto": {
+        "runs": [
+          {
+            "detected": true,
+            "detectMs": 1913,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1913,
+                "title": "Beto y Ana modifican getUser en src/api/users.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1263,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1263,
+                "title": "Ana y Beto modifican getUser en src/api/users.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1423,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1423,
+                "title": "Beto y Ana modifican getUser en src/api/users.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1368,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1368,
+                "title": "Beto y Ana modifican getUser en src/api/users.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          },
+          {
+            "detected": true,
+            "detectMs": 1405,
+            "mechanism": "alert",
+            "denies": [],
+            "alerts": [
+              {
+                "kind": "symbol_collision",
+                "severity": "critical",
+                "ms": 1405,
+                "title": "Ana y Beto modifican getUser en src/api/users.ts"
+              }
+            ],
+            "earlyAlerts": 0
+          }
+        ],
+        "outcomes": [
+          "FP",
+          "FP",
+          "FP",
+          "FP",
+          "FP"
+        ],
+        "infraRetries": []
+      }
+    }
+  ]
+}

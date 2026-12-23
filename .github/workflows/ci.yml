@@ -90,3 +90,28 @@ jobs:
       - name: Container logs
         if: always()
         run: docker logs pacto
+
+  bench:
+    name: bench (1 repetition, ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Pacto vs plain git, every scenario once
+        run: pnpm --filter @pacto/bench bench:ci
+      - name: Publish the results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: bench-ubuntu
+          path: bench/results/ci/
+          if-no-files-found: ignore
+      - name: Results in the job summary
+        if: always()
+        run: cat bench/results/ci/*.md >> "$GITHUB_STEP_SUMMARY" || true

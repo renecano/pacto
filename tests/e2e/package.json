@@ -11,5 +11,8 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@pacto/protocol": "workspace:*"
+  },
+  "exports": {
+    "./harness": "./src/harness.ts"
   }
 }
