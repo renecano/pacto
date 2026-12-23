@@ -84,6 +84,8 @@ Registro de las decisiones importantes de Pacto. Cada una tiene contexto, opció
 
 **Elegida.** README, documentación, dashboard, mensajes del CLI y textos que se inyectan a los agentes, en español. Identificadores, comentarios de código y mensajes de error del API, en inglés.
 
+**Actualización (PR 4).** El README de la raíz pasó al inglés (commit `80fe2ff`): es la puerta de entrada del proyecto open source. El resto de la documentación, el dashboard, los mensajes del CLI y los textos para los agentes siguen en español.
+
 **Alternativas.** Todo en inglés (más alcance, pero ajeno al equipo que lo usa); i18n completo desde la v1 (costo que todavía no se justifica).
 
 ## 11. Los claims avisan, no bloquean
@@ -274,3 +276,41 @@ La reconciliación abre lo que falta (`alert.raised`), resuelve lo que ya no apl
 - **Autenticación.** La autenticación es Trusted Publishing (OIDC, sin token guardado) una vez configurado. Solo la primera publicación usa un token granular de vida corta, que luego se borra.
 
 **Alternativas.** `pnpm publish` desde la carpeta: publica algo distinto de lo que se probó. Probar solo con `node dist/cli.js`: no detecta errores de empaquetado. Un token de npm permanente: es un secreto de larga vida que puede filtrarse.
+
+## 30. Los alias de importación se resuelven en el daemon, no en el servidor
+
+**Contexto.** La regla de dependencias (decisión 16) une el import de un archivo con el archivo que otra persona está cambiando, y el servidor solo resuelve especificadores relativos (`../api/users`). En proyectos Next.js o Vite lo normal es importar con alias de tsconfig (`@/api/users`). El bench del PR 4 lo midió: el caso `1c` (mismo conflicto que `1b`, pero con alias) era un falso negativo.
+
+**Elegida.**
+
+- El daemon lee el `tsconfig.json`/`jsconfig.json` más cercano a cada archivo y sigue `extends`.
+- Aplica `paths` como TypeScript: gana el patrón con el prefijo más largo, y de sus sustituciones la primera que existe en disco.
+- También aplica `baseUrl`, pero solo si el destino existe, así `react` sigue siendo `react`.
+- Reescribe el alias como una ruta relativa al archivo que importa, y solo si el destino queda dentro del repo.
+- Lo que sale de la laptop sigue siendo una ruta del repo; el protocolo y el servidor no cambian.
+- Un config ilegible no resuelve nada.
+
+**Alternativas.**
+
+- **Mandar los `paths` al servidor:** expone más configuración de cada laptop y obliga a cambiar el protocolo.
+- **Resolver con el compilador de TypeScript:** es una dependencia pesada para un daemon que debe correr bien con 8 GB.
+- **Dejarlo como límite documentado:** era un falso negativo medido en el caso más común.
+
+Siguen como límites medidos (casos `1d` y `2d` del bench): las reexportaciones (`export * from`) no se siguen, y el radar solo analiza TS/JS.
+
+## 31. `pacto dashboard`: el token viaja en el fragmento, sin shell
+
+**Contexto.** `pacto init` terminaba mostrando solo la URL del servidor. El dashboard pide el token de integrante (`pm_…`), que está en `credentials.json`, y ningún comando se lo daba a la persona. El hueco apareció al documentar cómo se prueba Pacto.
+
+**Elegida.** `pacto dashboard` abre el navegador con `<servidor>/#token=…`, opcionalmente con una vista inicial (`#/approvals&token=…`).
+
+- **El token va en el fragmento:** el navegador nunca lo envía al servidor, así que no llega a ningún log. El dashboard lo guarda en `localStorage` y lo borra de la barra de direcciones.
+- **No lo imprime:** solo lo muestra con `--print`, junto a un aviso de que no se comparta.
+- **Se abre sin shell:** con `rundll32 url.dll,FileProtocolHandler` en Windows, `open` en macOS y `xdg-open` en Linux. Con `cmd /c start`, el `&` del fragmento se leería como separador de comandos.
+- **Si no hay navegador** (SSH, contenedor), explica que se use `--print`.
+
+**Alternativas.**
+
+- **Que `init` imprima el enlace con el token:** deja un secreto en el historial de la terminal y en logs de CI.
+- **Copiarlo al portapapeles:** depende de utilidades distintas en cada sistema y es igual de invisible para quien no sabe que está ahí.
+- **Login con usuario y contraseña en el dashboard:** son cuentas que el modelo de Pacto (tokens por room) no tiene.

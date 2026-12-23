@@ -2,6 +2,7 @@ packages:
   - packages/*
   - apps/*
   - tests/*
+  - bench
 
 # Native bindings of the tree-sitter grammars are never built: Pacto only
 # loads their prebuilt .wasm files through web-tree-sitter.

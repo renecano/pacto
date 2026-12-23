@@ -1,0 +1,19 @@
+diff --git a/src/web/profile.ts b/src/web/profile.ts
+index e1544c4..4836e42 100644
+--- a/src/web/profile.ts
++++ b/src/web/profile.ts
+@@ -1,5 +1,13 @@
+ import type { User } from '../api/users';
+ 
++const escapeHtml = (text: string): string =>
++  text
++    .replace(/&/g, '&amp;')
++    .replace(/</g, '&lt;')
++    .replace(/>/g, '&gt;')
++    .replace(/"/g, '&quot;')
++    .replace(/'/g, '&#39;');
++
+ export function renderProfile(user: User): string {
+-  return `<p>${user.email}</p>`;
++  return `<h1>${escapeHtml(user.fullName)}</h1><p>${escapeHtml(user.email)}</p>`;
+ }

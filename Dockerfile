@@ -14,6 +14,7 @@ COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY apps/cli/package.json apps/cli/
 COPY tests/e2e/package.json tests/e2e/
+COPY bench/package.json bench/
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm --filter @pacto/web build && pnpm --filter @pacto/server build

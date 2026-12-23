@@ -102,4 +102,14 @@ describe('PactoClient', () => {
     const c = new PactoClient({ baseUrl: 'http://x', token: 'pm_a', fetch: f });
     await expect(c.call('me')).rejects.toMatchObject({ code: 'network', status: 0 });
   });
+
+  it('keeps the transport cause that fetch hides behind "fetch failed"', async () => {
+    const f = (async () => {
+      throw new TypeError('fetch failed', {
+        cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }),
+      });
+    }) as typeof fetch;
+    const c = new PactoClient({ baseUrl: 'http://x', token: 'pm_a', fetch: f });
+    await expect(c.call('me')).rejects.toThrow('cannot reach http://x: fetch failed (ECONNRESET)');
+  });
 });

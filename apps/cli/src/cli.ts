@@ -2,6 +2,7 @@ import { createInterface } from 'node:readline/promises';
 import { Command, Option } from 'commander';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { PactoApiError } from '@pacto/protocol';
+import { DASHBOARD_VIEWS, dashboardCommand } from './commands/dashboard.js';
 import { statusCommand, requireProject, whoamiCommand } from './commands/status.js';
 import { startDaemon } from './daemon/index.js';
 import { UserError, redactTokens } from './errors.js';
@@ -186,6 +187,15 @@ program
   .command('status')
   .description('resumen de la room: equipo, tareas, reservas, contratos, alertas y pendientes')
   .action(() => statusCommand(process.cwd(), process.env, out));
+
+program
+  .command('dashboard')
+  .description('abre tu dashboard en el navegador, ya conectado como tú')
+  .addOption(new Option('--view <vista>', 'vista inicial').choices([...DASHBOARD_VIEWS]))
+  .option('--print', 'muestra tu enlace personal en vez de abrirlo (lleva tu token)')
+  .action((opts: { view?: string; print?: boolean }) =>
+    dashboardCommand(process.cwd(), process.env, out, opts),
+  );
 
 program
   .command('whoami')

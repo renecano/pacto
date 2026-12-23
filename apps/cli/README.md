@@ -39,14 +39,15 @@ Después:
 
 ## Comandos
 
-| Comando               | Qué hace                                                                                                                                                   |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pacto init`          | Une el repo a una room y configura Claude Code. Opciones: `--create`, `--join`, `--name`, `--server`, `--command`, `--yes`, `--dry-run`.                   |
-| `pacto daemon`        | Radar: vigila tus cambios sin commit, extrae los símbolos tocados (TS/JS) y los envía a la room. Avisa de alertas, mensajes y aprobaciones que te esperan. |
-| `pacto status`        | Resumen de la room: equipo, tareas, reservas, contratos, alertas y lo que espera tu decisión.                                                              |
-| `pacto whoami`        | Quién eres en la room de este repo.                                                                                                                        |
-| `pacto mcp`           | Servidor MCP por stdio. Lo lanza tu herramienta de IA, no tú.                                                                                              |
-| `pacto hook <evento>` | Hooks de Claude Code (`session-start`, `user-prompt-submit`, `pre-tool-use`, `post-tool-use`, `stop`).                                                     |
+| Comando               | Qué hace                                                                                                                                                                                                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pacto init`          | Une el repo a una room y configura Claude Code. Opciones: `--create`, `--join`, `--name`, `--server`, `--command`, `--yes`, `--dry-run`.                                                                                                                              |
+| `pacto daemon`        | Radar: vigila tus cambios sin commit, extrae los símbolos tocados (TS/JS) y los envía a la room. Avisa de alertas, mensajes y aprobaciones que te esperan.                                                                                                            |
+| `pacto status`        | Resumen de la room: equipo, tareas, reservas, contratos, alertas y lo que espera tu decisión.                                                                                                                                                                         |
+| `pacto dashboard`     | Abre tu dashboard en el navegador, ya conectado como tú: el token va en el fragmento `#` del enlace, que no llega a ningún servidor ni log. `--view <vista>` elige la vista inicial; `--print` muestra el enlace en vez de abrirlo (no lo compartas: lleva tu token). |
+| `pacto whoami`        | Quién eres en la room de este repo.                                                                                                                                                                                                                                   |
+| `pacto mcp`           | Servidor MCP por stdio. Lo lanza tu herramienta de IA, no tú.                                                                                                                                                                                                         |
+| `pacto hook <evento>` | Hooks de Claude Code (`session-start`, `user-prompt-submit`, `pre-tool-use`, `post-tool-use`, `stop`).                                                                                                                                                                |
 
 ## Qué hace con Claude Code
 
