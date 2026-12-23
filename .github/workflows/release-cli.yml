@@ -1,25 +1,41 @@
 name: Release CLI
 
 # Publishes `pacto-agents` to npm, with provenance, when a tag `cli-v<version>`
-# is pushed. The tarball that is published is the one the end-to-end flow just
-# installed and exercised, byte for byte.
+# is pushed, and creates the GitHub release with the changelog section.
+#
+# Two jobs, so that what is published is exactly what was verified:
+#  - verify: lint, typecheck, tests, build, the end-to-end flow with the packed
+#    tarball, the changelog section, and `npm publish --dry-run`. It runs on
+#    every pull request that touches the CLI's package or this workflow, and
+#    on demand, so the release path is exercised before a tag ever exists.
+#  - publish (tags only): downloads that same tarball and publishes it.
 #
 # Auth: npm Trusted Publishing (OIDC, no stored token) once it is configured
-# for this repo and workflow on npmjs.com. A brand-new package cannot have it
-# yet, so the first release uses the repository secret NPM_TOKEN (a granular
-# token with publish rights); remove the secret afterwards.
+# for this repo, workflow and the `npm` environment on npmjs.com. A brand-new
+# package cannot have it yet, so the first release uses the environment secret
+# NPM_TOKEN; remove it afterwards (docs/deploy.md).
 on:
   push:
     tags: ['cli-v*']
+  pull_request:
+    paths:
+      - .github/workflows/release-cli.yml
+      - apps/cli/package.json
+      - apps/cli/CHANGELOG.md
+  workflow_dispatch:
+
+concurrency:
+  group: release-cli-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
-  publish:
+  verify:
     runs-on: ubuntu-latest
-    environment: npm
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -28,11 +44,31 @@ jobs:
           node-version: 22
           cache: pnpm
           registry-url: https://registry.npmjs.org
-      - name: Check tag matches package version
+      - name: Version
+        id: version
         run: |
-          tag="${GITHUB_REF_NAME#cli-v}"
           version=$(node -p "require('./apps/cli/package.json').version")
-          test "$tag" = "$version" || { echo "tag $tag != package $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then
+            tag="${GITHUB_REF_NAME#cli-v}"
+            test "$tag" = "$version" || { echo "::error::tag $tag != package $version"; exit 1; }
+          fi
+      - name: Release notes from the changelog
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          awk -v v="$version" '
+            $0 ~ "^## " { if (found) exit; if (index($0, "## " v " ") == 1 || $0 == "## " v) { found = 1; next } }
+            found { print }
+          ' apps/cli/CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+            echo "::error::apps/cli/CHANGELOG.md has no section for $version"
+            exit 1
+          fi
+          if [ "${GITHUB_REF_TYPE}" = tag ] && grep -qE "^## $version .*sin publicar" apps/cli/CHANGELOG.md; then
+            echo "::error::the changelog section for $version still says 'sin publicar': give it the release date"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/notes.md"
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint && pnpm typecheck && pnpm test
       - run: pnpm build
@@ -46,17 +82,56 @@ jobs:
           tgz=$(ls "$RUNNER_TEMP"/release/pacto-agents-*.tgz)
           echo "tgz=$tgz" >> "$GITHUB_OUTPUT"
           tar -tzf "$tgz"
+          cp "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/release/notes.md"
+          sha256sum "$tgz" | tee -a "$GITHUB_STEP_SUMMARY"
       # Trusted Publishing needs npm >= 11.5.1; Node 22 ships npm 10.
       - run: npm install -g npm@11
-      - name: Publish
-        run: npm publish "${{ steps.pack.outputs.tgz }}" --access public --provenance
+      - name: Publish, dry run
+        run: npm publish "${{ steps.pack.outputs.tgz }}" --access public --dry-run
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@11
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+      - name: Publish the verified tarball
+        run: |
+          tgz=$(ls release/pacto-agents-*.tgz)
+          sha256sum "$tgz" | tee -a "$GITHUB_STEP_SUMMARY"
+          npm publish "$tgz" --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Verify the published package
         run: |
-          version=$(node -p "require('./apps/cli/package.json').version")
+          version="${{ needs.verify.outputs.version }}"
           for i in $(seq 1 12); do
             npx --yes "pacto-agents@$version" --version && exit 0
             sleep 10
           done
           exit 1
+      - name: GitHub release
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/pacto-agents-*.tgz \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "pacto-agents ${{ needs.verify.outputs.version }}" \
+            --notes-file release/notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}

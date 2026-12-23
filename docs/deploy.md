@@ -60,15 +60,36 @@ Desde ese momento, cada merge a `main` con CI en verde despliega y hace un smoke
 
 ## 3. CLI en npm (`pacto-agents`)
 
-El workflow `release-cli.yml` se dispara con un tag `cli-v<versión>`. Repite lint, typecheck, tests, build y el flujo de punta a punta con el tarball empaquetado, y publica **ese mismo tarball** con provenance.
+El workflow `release-cli.yml` tiene dos jobs:
 
-**Primera publicación.** Un paquete nuevo todavía no puede tener Trusted Publishing, así que la primera vez se usa un token:
+- **`verify`**: repite lint, typecheck, tests, build y el flujo de punta a punta con el tarball empaquetado. Después comprueba que `apps/cli/CHANGELOG.md` tenga la sección de la versión y termina con `npm publish --dry-run`. Corre en cada PR que toca el paquete del CLI, su changelog o el workflow, y a mano desde Actions, así que el camino de publicación se prueba antes de que exista el tag.
+- **`publish`**: solo con un tag `cli-v<versión>`. Publica **el mismo tarball** que verificó `verify`, con provenance, comprueba que `npx pacto-agents@<versión>` funciona y crea el GitHub release con la sección del changelog como notas.
 
-1. En npmjs.com → Access Tokens → _Generate New Token_ → _Granular_, con permiso de lectura y escritura y expiración corta.
-2. `gh secret set NPM_TOKEN --env npm` y pega el token.
-3. `git tag cli-v0.1.0 && git push origin cli-v0.1.0`.
+**Para publicar una versión:**
 
-**Después (sin tokens guardados).** En npmjs.com → `pacto-agents` → Settings → _Trusted Publisher_ → GitHub Actions, con `renecano/pacto`, el workflow `release-cli.yml` y el environment `npm`. Luego borra el secreto: `gh secret delete NPM_TOKEN --env npm`. Las siguientes versiones se publican por OIDC, solo con el tag.
+1. Sube `version` en `apps/cli/package.json`.
+2. Cambia "sin publicar" por la fecha en su sección de `apps/cli/CHANGELOG.md`. Con el tag, el workflow se niega a publicar una sección sin fecha.
+3. Mergea a `main`.
+4. `git tag cli-v<versión> && git push origin cli-v<versión>`.
+
+**Primera publicación.** Un paquete nuevo todavía no puede tener Trusted Publishing, así que la primera vez se usa un token granular de vida corta. Con la sesión de npm iniciada (`npm login`, npm 11.10 o posterior):
+
+```sh
+npm token create --name pacto-agents-primera-publicacion --packages-all \
+  --packages-and-scopes-permission read-write --expires 1
+gh secret set NPM_TOKEN --env npm   # pega el token
+git tag cli-v0.1.0 && git push origin cli-v0.1.0
+```
+
+**Después, sin tokens guardados.** Configura Trusted Publishing, borra el secreto y revoca el token:
+
+```sh
+npm trust github pacto-agents --repo renecano/pacto --file release-cli.yml --env npm
+gh secret delete NPM_TOKEN --env npm
+npm token revoke <id>   # el id sale en npm token list
+```
+
+Con eso, las siguientes versiones se publican por OIDC, solo con el tag. También se puede configurar desde npmjs.com, en `pacto-agents`, Settings, _Trusted Publisher_.
 
 ## Self-hosting con Docker
 
