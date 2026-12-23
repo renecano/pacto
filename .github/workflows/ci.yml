@@ -52,7 +52,7 @@ jobs:
         run: pnpm e2e:dashboard
       - name: Keep e2e timings
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-${{ matrix.os }}-node${{ matrix.node }}
           path: tests/e2e/.results/
@@ -117,7 +117,7 @@ jobs:
         run: pnpm --filter @pacto/bench bench:ci
       - name: Publish the results
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: bench-${{ matrix.os }}
           path: bench/results/ci/

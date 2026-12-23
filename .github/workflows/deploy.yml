@@ -39,7 +39,7 @@ jobs:
         if: steps.creds.outputs.ready == 'true'
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      - uses: superfly/flyctl-actions/setup-flyctl@1.5
+      - uses: superfly/flyctl-actions/setup-flyctl@1.6
         if: steps.creds.outputs.ready == 'true'
       - name: Deploy
         if: steps.creds.outputs.ready == 'true'
