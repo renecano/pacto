@@ -100,10 +100,19 @@ export class PactoClient {
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (err) {
+      // fetch reports every transport failure as "fetch failed"; the cause
+      // (ECONNREFUSED, ECONNRESET, a timeout...) is what tells them apart.
+      const cause = (err as { cause?: { code?: unknown; message?: unknown } }).cause;
+      const detail =
+        typeof cause?.code === 'string'
+          ? ` (${cause.code})`
+          : typeof cause?.message === 'string'
+            ? ` (${cause.message})`
+            : '';
       throw new PactoApiError(
         0,
         'network',
-        `cannot reach ${this.baseUrl}: ${(err as Error).message}`,
+        `cannot reach ${this.baseUrl}: ${(err as Error).message}${detail}`,
       );
     }
 
