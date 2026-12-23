@@ -42,8 +42,12 @@ jobs:
         run: pnpm build
       - name: Smoke test the server bundle
         run: pnpm --filter @pacto/server smoke
-      - name: End to end (two clients, CLI installed from the npm tarball)
+      - name: End to end (two clients, CLI installed from the npm tarball; concurrent clients)
         run: pnpm e2e
+      - name: Browser for the dashboard tests
+        run: pnpm --filter @pacto/e2e exec playwright install --only-shell ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
+      - name: Dashboard in a real browser (Playwright, real server and clients)
+        run: pnpm e2e:dashboard
       - name: Keep e2e timings
         if: always()
         uses: actions/upload-artifact@v6
@@ -92,8 +96,12 @@ jobs:
         run: docker logs pacto
 
   bench:
-    name: bench (1 repetition, ubuntu)
-    runs-on: ubuntu-latest
+    name: bench (1 repetition, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -109,9 +117,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: bench-ubuntu
+          name: bench-${{ matrix.os }}
           path: bench/results/ci/
           if-no-files-found: ignore
       - name: Results in the job summary
         if: always()
+        shell: bash
         run: cat bench/results/ci/*.md >> "$GITHUB_STEP_SUMMARY" || true
