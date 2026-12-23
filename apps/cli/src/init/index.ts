@@ -383,6 +383,6 @@ export async function runInit(opts: InitOptions, deps: InitDeps): Promise<InitRe
     '     Si lo rechazaste antes, ejecuta `claude mcp reset-project-choices` y vuelve a abrirlo.',
   );
   io.out('  3. Deja corriendo el radar en otra terminal: pacto daemon');
-  io.out(`  4. Dashboard del equipo: ${server}`);
+  io.out(`  4. Abre tu dashboard (${server}) ya conectado como tú: pacto dashboard`);
   return { root, config, wrote, inviteCode };
 }
