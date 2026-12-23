@@ -6,13 +6,18 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "e2e": "vitest run"
+    "e2e": "vitest run",
+    "e2e:dashboard": "playwright test"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@pacto/protocol": "workspace:*"
   },
   "exports": {
-    "./harness": "./src/harness.ts"
+    "./harness": "./src/harness.ts",
+    "./sim": "./src/sim.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
   }
 }

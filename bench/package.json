@@ -8,7 +8,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "bench": "tsx src/run.ts",
     "bench:ci": "tsx src/run.ts --reps 1 --out results/ci",
-    "demo": "tsx src/demo.ts"
+    "demo": "tsx src/demo.ts",
+    "load": "tsx src/load.ts"
   },
   "dependencies": {
     "@pacto/e2e": "workspace:*",

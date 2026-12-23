@@ -104,7 +104,7 @@ Pacto's misses and false alarms are part of the bench on purpose:
 
 - **Git's two false alarms** are different cases, adjacent lines that touch textually, and Pacto gets both right.
 
-The full table is in [`bench/results/2026-12-23-win32.md`](bench/results/2026-12-23-win32.md). CI reruns every case on Ubuntu for each PR and publishes the table.
+The full table is in [`bench/results/2026-12-23-win32.md`](bench/results/2026-12-23-win32.md). CI reruns every case once on Ubuntu and on Windows for each PR and publishes the tables. On CI's Ubuntu runner the classification of all 12 cases is identical, and Pacto is faster: median 0.73 s, with the contract `deny` at 0.35 s.
 
 **A real run with two Claude Code sessions.** [`examples/hackathon-demo`](examples/hackathon-demo) runs bench case 1a with real agents instead of scripted edits:
 
@@ -126,7 +126,29 @@ With plain git, the same two tasks merge cleanly into a broken build.
 | dashboard | 102   |
 | CLI       | 113   |
 
-There are also 12 end-to-end tests with two real clients, run against the built server and against the production container. CI runs everything on Ubuntu and Windows.
+End to end, over the built artifacts (the server bundle, the dashboard export, the CLI installed from its npm tarball):
+
+- **Two real clients:** 12 tests, run against the built server and against the production container.
+- **Concurrent clients:** 5 tests on 16 live sockets at once. Each client must receive every event exactly once and in order, and must end with the same state as the server. Simultaneous writers must produce exactly one winner, and the losers must get the documented error.
+- **The dashboard in a real browser:** 7 Playwright tests, with Ana's dashboard open while real clients work. They cover:
+  - signing in from `pacto dashboard`;
+  - agents appearing live;
+  - a radar collision that shows up and clears itself;
+  - approving a contract change with a click;
+  - agent messages marked as information;
+  - read-only mode with an agent token;
+  - reconnecting after a server restart.
+
+CI runs everything on Ubuntu and Windows.
+
+**Load.** A simulated room in which every human and agent keeps a live socket, folds the events into its own copy of the room, and works over REST, with deliberate races in between. Results on the same laptop: [`bench/results/load-2026-12-23-win32.md`](bench/results/load-2026-12-23-win32.md).
+
+| Profile                                                                         | Sockets | Operations/s | Operation latency (median p50 · p95) | Event → every client (p50 · p95) | Clients equal to the server | Lost, duplicated or reordered events |
+| ------------------------------------------------------------------------------- | ------- | ------------ | ------------------------------------ | -------------------------------- | --------------------------- | ------------------------------------ |
+| A large team at an agent's pace (5 humans, 15 agents, an operation every 1–5 s) | 20      | 5.4          | 14 ms · 26 ms                        | 12 ms · 25 ms                    | 20 / 20                     | 0                                    |
+| Saturation (10 humans, 30 agents, an operation every 50–400 ms)                 | 40      | 52.4         | 525 ms · 911 ms                      | 30 ms · 66 ms                    | 40 / 40                     | 0                                    |
+
+Under saturation, events still reach every client in tens of milliseconds, but writes queue: the server applies them one at a time, around 50 per second on this laptop (see the limits).
 
 ## Architecture
 
@@ -157,7 +179,7 @@ Repo map:
 - [`apps/server`](apps/server): Hono + WebSocket on libSQL/Drizzle, with a local file in development and Turso in production. It also serves the dashboard from the same origin.
 - [`apps/cli`](apps/cli): `pacto-agents` on npm, with `init`, `daemon`, `dashboard`, `status`, `whoami`, `mcp` and `hook <event>`.
 - [`apps/web`](apps/web): the dashboard, with views for agents, tasks, the contract graph with versions and diffs, alerts, approvals and messages. It is read-only with an agent token.
-- [`tests/e2e`](tests/e2e): two real clients, end to end.
+- [`tests/e2e`](tests/e2e): end to end over the built artifacts. It covers two real clients, concurrent clients, and the dashboard in a real browser with Playwright.
 - [`bench`](bench): the evidence.
 - [`docs/decisions.md`](docs/decisions.md): each architecture decision, with its context, the chosen option and the alternatives.
 
@@ -182,7 +204,10 @@ Each rule is enforced in code and backed by tests:
 - **Collisions are per symbol, not per line.** Two agents changing different lines of the same function are flagged (case 3d). We prefer that false alarm to a silent miss, but it is still noise.
 - **Behavioral conflicts that still compile are invisible** to Pacto, to git, and to our bench's definition of truth.
 - **The bench replays authored edits; it does not record real sessions.** Real sessions are covered by [`examples/hackathon-demo`](examples/hackathon-demo). All timings come from one machine.
-- **One server instance.** The server runs on a single Fly machine on Turso, and the WebSocket fan-out lives in memory. Running more instances needs a shared pub/sub first ([decision 28](docs/decisions.md)).
+- **One server instance, one writer.** The server runs on a single Fly machine on Turso, and the WebSocket fan-out lives in memory, so running more instances needs a shared pub/sub first ([decision 28](docs/decisions.md)).
+- **Write throughput.** Writes are applied one at a time, and every write that can change an alert recomputes the radar over the whole room.
+  - On a laptop with a local database, that tops out around 50 writes per second. That is ten times what a 20-agent team generated in the load test.
+  - On Turso every query is a network round trip, so the ceiling will be lower. It has not been measured yet ([decision 32](docs/decisions.md)).
 - **Hooks exist in Claude Code only.** Codex and Cursor get the MCP tools and the radar, but not the automatic deny before an edit.
 
 ## Next steps
@@ -191,6 +216,7 @@ Each rule is enforced in code and backed by tests:
 - Diff inside a shared symbol at line level, to cut case 3d's false alarm.
 - Bring the deny-before-edit hook to Codex and Cursor as their hook APIs allow.
 - Add a shared pub/sub so the server can run as several instances.
+- Measure throughput on Turso, and make the radar incremental (per working copy) if it falls short.
 
 ## License and attributions
 

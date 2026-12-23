@@ -8,7 +8,7 @@ pnpm --filter @pacto/bench bench         # 5 repeticiones por caso (unos 15 min)
 pnpm --filter @pacto/bench bench -- --reps 1 --only 2a
 ```
 
-Los resultados se escriben en `bench/results/<fecha>-<plataforma>.json` (datos crudos de cada repetición) y en un `.md` con las tablas. CI corre una repetición en Ubuntu en cada PR (`bench:ci`) y la publica como artefacto.
+Los resultados se escriben en `bench/results/<fecha>-<plataforma>.json` (datos crudos de cada repetición) y en un `.md` con las tablas. CI corre una repetición en Ubuntu y en Windows en cada PR (`bench:ci`) y publica las tablas como artefacto y en el resumen del job.
 
 ## Qué es un caso
 
@@ -54,3 +54,36 @@ Pacto "detecta" si hay un `deny` o cualquier alerta en los 10 s siguientes al pa
 - **Reacción humana:** no mide la reacción ante una alerta. Un `deny` impide el cambio; una alerta solo avisa, y lo que el equipo haga después depende de las personas.
 - **Escala:** no mide equipos grandes ni repos grandes. La carga de muchos clientes concurrentes está en los tests pesados del PR 5.
 - **Tiempo de git:** no da un tiempo en segundos para git, porque depende de cada cuánto integra el equipo. La tabla dice "en el merge" en lugar de inventar un número.
+
+## Carga: clientes concurrentes
+
+```sh
+pnpm build
+pnpm --filter @pacto/bench load      # unos 3 minutos
+```
+
+Llena una room con humanos y agentes. Cada uno mantiene un WebSocket abierto, como el dashboard y el daemon, y aplica los eventos con el reducer del protocolo a su propia copia de la room. En paralelo, cada agente trabaja por REST con pausas aleatorias:
+
+- crea, reclama y actualiza tareas;
+- reserva y libera;
+- envía mensajes y reportes de radar que se cruzan;
+- pide cambios en tareas ajenas y propone cambios al contrato.
+
+Los humanos responden lo que les toca. A intervalos se disparan carreras a propósito:
+
+- todos reclaman la misma tarea;
+- varios escriben con la misma `expectedVersion`;
+- se decide dos veces el mismo pedido.
+
+Hay dos perfiles: un equipo grande al ritmo de agentes (20 sockets) y saturación (40 sockets sin pausa).
+
+**Qué se exige en cada perfil:**
+
+- **Eventos completos y en orden:** cada socket recibe cada evento una sola vez, sin huecos, sin duplicados y sin desorden.
+- **Estado igual al del servidor:** el estado que arma cada cliente coincide con el snapshot del servidor para ese cliente. La única excepción es `lastSeenAt` de los agentes, que cambia con cada request y no es un evento.
+- **Un solo ganador por carrera,** y los perdedores reciben el error que documenta el protocolo.
+- **Ningún error fuera de los documentados.**
+
+La misma simulación, más chica (16 sockets durante 25 s), corre en la suite de punta a punta en cada PR (`tests/e2e/src/concurrency.e2e.ts`). Ahí las exigencias de corrección son estrictas, pero la latencia tiene un margen holgado, porque los runners de CI son compartidos.
+
+Lo que el runner no simula: daemons reales con tree-sitter (los reportes se arman a mano con la forma que tienen los del daemon) ni varias rooms a la vez.

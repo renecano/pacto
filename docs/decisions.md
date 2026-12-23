@@ -314,3 +314,33 @@ Siguen como límites medidos (casos `1d` y `2d` del bench): las reexportaciones 
 - **Que `init` imprima el enlace con el token:** deja un secreto en el historial de la terminal y en logs de CI.
 - **Copiarlo al portapapeles:** depende de utilidades distintas en cada sistema y es igual de invisible para quien no sabe que está ahí.
 - **Login con usuario y contraseña en el dashboard:** son cuentas que el modelo de Pacto (tokens por room) no tiene.
+
+## 32. Un escritor y el radar completo en cada escritura, medidos antes de optimizar
+
+**Contexto.** La simulación de clientes concurrentes (`tests/e2e/src/sim.ts`, `bench/src/load.ts`) mide dos cosas.
+
+- **Al ritmo de un equipo grande** (20 sockets, una operación cada 1–5 s por agente): las operaciones tardan 14 ms de mediana y los eventos llegan a cada cliente en 25 ms (p95).
+- **En saturación** (40 sockets sin pausa): el servidor aplica unas 50 escrituras por segundo y el resto espera en cola, con medio segundo de latencia por operación.
+
+El perfil de CPU en saturación lo explica:
+
+- **Lectura de tablas:** alrededor de un cuarto del tiempo se va en leer tablas completas. Cada escritura que puede cambiar una alerta recalcula el radar sobre toda la room (`reconcileAlerts`).
+- **Envío por WebSocket:** un 13 % se va en mandar cada evento a cada socket.
+- **Disco:** el fsync del commit pesa un 3 %.
+
+Aun saturado, el sistema no pierde eventos, ningún cliente diverge del servidor y cada carrera tiene un solo ganador.
+
+**Elegida.** Mantener el diseño (un escritor, el radar recalculado completo dentro de la transacción) y documentar el límite con números.
+
+- **Por qué no se optimiza todavía:** el límite está diez veces por encima de lo que generó el equipo simulado.
+- **Qué se gana manteniéndolo:**
+  - las alertas siempre coinciden con el estado que se acaba de confirmar, porque se calculan en la misma transacción;
+  - los `seq` de cada room no tienen huecos.
+
+**Alternativas.**
+
+- **Radar incremental:** recalcular solo lo que toca la copia de trabajo que cambió. Es más rápido, pero obliga a mantener índices en memoria coherentes con la base y abre la puerta a alertas que no coinciden con el estado.
+- **Cola por room en vez de global:** permite escribir en paralelo en rooms distintas, pero SQLite local tiene un solo escritor de todas formas. Solo ayuda en Turso.
+- **`synchronous = NORMAL` en SQLite:** el fsync pesa un 3 %, y relajarlo cambia durabilidad por casi nada.
+
+**Qué haría cambiar la decisión:** medir en Turso. Allí cada consulta es un viaje de red, y la recomputación completa hace varias por escritura. Si el techo queda cerca del ritmo de un equipo real, el radar incremental pasa a ser el siguiente trabajo.

@@ -12,7 +12,8 @@
     "format": "prettier --write .",
     "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test",
-    "e2e": "pnpm --filter @pacto/e2e e2e"
+    "e2e": "pnpm --filter @pacto/e2e e2e",
+    "e2e:dashboard": "pnpm --filter @pacto/e2e e2e:dashboard"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

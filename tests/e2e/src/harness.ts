@@ -142,7 +142,14 @@ export interface RunningServer {
   stop(): Promise<void>;
 }
 
-export async function startBuiltServer(dir: string): Promise<RunningServer> {
+/**
+ * Start the server bundle on a libSQL file in `dir`. Pass `port` to restart a
+ * stopped server where clients expect it: same port, same database file.
+ */
+export async function startBuiltServer(
+  dir: string,
+  opts: { port?: number } = {},
+): Promise<RunningServer> {
   if (EXTERNAL_URL) {
     const res = await fetch(`${EXTERNAL_URL}/api/health`);
     if (!res.ok) throw new Error(`external server not healthy: ${res.status}`);
@@ -153,7 +160,7 @@ export async function startBuiltServer(dir: string): Promise<RunningServer> {
       stop: async () => {},
     };
   }
-  const port = await freePort();
+  const port = opts.port ?? (await freePort());
   const dbFile = join(dir, 'pacto-e2e.db');
   const log: string[] = [];
   const child = spawn(process.execPath, [SERVER_MAIN], {
@@ -423,8 +430,8 @@ export class AgentSession {
     return (await client.listTools()).tools.map((t) => t.name).sort();
   }
 
-  /** API client with this session's agent token, as stored by the CLI. */
-  async agentApi(baseUrl: string): Promise<PactoClient> {
+  /** This session's agent token (`pa_…`), as the CLI stored it. */
+  agentToken(): string {
     const sessionsDir = join(this.home, 'sessions');
     const files = readdirSync(sessionsDir, { recursive: true }) as string[];
     for (const f of files) {
@@ -438,10 +445,15 @@ export class AgentSession {
         (rec.toolSessionId === this.sessionId || rec.sessionKey?.includes(this.sessionId)) &&
         rec.agentToken
       ) {
-        return new PactoClient({ baseUrl, token: rec.agentToken });
+        return rec.agentToken;
       }
     }
     throw new Error(`no stored agent session for ${this.sessionId}`);
+  }
+
+  /** API client with this session's agent token. */
+  async agentApi(baseUrl: string): Promise<PactoClient> {
+    return Promise.resolve(new PactoClient({ baseUrl, token: this.agentToken() }));
   }
 
   async close(): Promise<void> {
