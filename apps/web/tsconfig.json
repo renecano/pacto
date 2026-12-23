@@ -9,5 +9,5 @@
     "plugins": [{ "name": "next" }]
   },
   "include": ["src", "app", "mock", "test", "test-export", "*.ts"],
-  "exclude": ["node_modules", ".next", "out"]
+  "exclude": ["node_modules", ".next", "out", "out-demo"]
 }

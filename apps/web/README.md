@@ -31,6 +31,10 @@ El mock imprime enlaces listos para abrir, por ejemplo `http://localhost:3000/#t
 
 Opciones: `--port 8790`, `--host 127.0.0.1`, `--step 4000` (milisegundos entre pasos del guion), `--dashboard http://localhost:3000` y `--no-script` (solo la room inicial). También se pueden pasar como `PACTO_MOCK_PORT`, `PACTO_MOCK_HOST`, `PACTO_MOCK_STEP_MS` y `PACTO_DASHBOARD_URL`.
 
+## Demo pública
+
+`pnpm --filter @pacto/web build:demo` genera `out-demo/`: el mismo panel, con la room simulada corriendo dentro de la página en lugar de en un servidor (`mock/browser.ts`). Es lo que se publica en <https://pacto-demo.vercel.app>. Usa sus propias entradas (`app/*.demo.tsx`), así que el panel que sirve el servidor de Pacto no lleva nada de la demo; `test-export/` lo comprueba.
+
 ## Probar contra un servidor real
 
 El servidor de Pacto sirve el build del panel en su mismo origen:
@@ -73,7 +77,8 @@ pnpm --filter @pacto/web typecheck
 app/                 layout, página única y tokens de diseño (globals.css)
 src/lib/             lógica sin React: store en vivo, selectores, diff, layout del grafo, sesión, rutas
 src/components/      shell, pantalla de conexión, primitivas de UI y una vista por sección (views/)
-mock/                servidor simulado: engine (estado), server (HTTP + WS), scenario (guion), main
+mock/                room simulada: engine (estado), protocol (rutas y frames), scenario (guion);
+                     server (HTTP + WS) y main para desarrollo, browser para la demo pública
 test/                pruebas unitarias, de componentes (jsdom) y del panel completo contra el mock
 test-export/         verificación del export estático, se corre después de next build
 ```

@@ -40,6 +40,8 @@ jobs:
         run: pnpm test
       - name: Build
         run: pnpm build
+      - name: Build the public demo
+        run: pnpm --filter @pacto/web build:demo
       - name: Smoke test the server bundle
         run: pnpm --filter @pacto/server smoke
       - name: End to end (two clients, CLI installed from the npm tarball; concurrent clients)

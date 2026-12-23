@@ -1,0 +1,38 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--accent-border);
+  background: var(--surface-2);
+  font-size: 13px;
+}
+.text {
+  flex: 1 1 420px;
+  margin: 0;
+  color: var(--text-dim);
+}
+.text strong {
+  color: var(--text);
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.role {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+}
+.role select {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}

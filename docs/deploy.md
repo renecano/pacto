@@ -4,6 +4,16 @@ Pacto se despliega como **un solo servicio**: una imagen Docker con el servidor 
 
 Todo lo de abajo ya está automatizado en `.github/workflows/`. Lo único que falta son tus credenciales; cada paso dice exactamente qué ejecutar.
 
+## Demo pública en Vercel
+
+<https://pacto-demo.vercel.app> es solo el dashboard, con la hackatón simulada de `apps/web/mock` corriendo dentro de la página (decisión 34). No tiene servidor, base de datos ni secretos. Vercel la construye con `vercel.json` en cada push a `main`. Para verla en local:
+
+```sh
+pnpm --filter @pacto/web build:demo   # genera apps/web/out-demo, un sitio estático
+```
+
+No sustituye al servidor: para coordinar agentes reales hace falta lo que sigue.
+
 ## Qué se prueba antes de desplegar
 
 En cada PR y en cada push a `main`, CI (`.github/workflows/ci.yml`) hace lo siguiente:

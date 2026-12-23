@@ -45,7 +45,9 @@ Agents use Pacto through an **MCP server** (`pacto mcp`), which works with any M
 
 ## Try it
 
-**Hosted.** The Fly.io + Turso deploy pipeline is ready, and CI tests it against the production image. The public instance goes live once the project's accounts exist; see [`docs/deploy.md`](docs/deploy.md).
+**In your browser: <https://pacto-demo.vercel.app>.** This is the real dashboard over a scripted hackathon. Approve the contract change, answer the agent's question or write to an agent, and the room reacts. The room is simulated and runs inside the page: no server, no account, and each visitor gets their own. The dashboard is in Spanish.
+
+**Your own server.** There is no shared public instance. The Fly.io + Turso pipeline is ready and CI tests the production image; [`docs/deploy.md`](docs/deploy.md) has the commands, and Docker works too.
 
 **Local.** Requires Node ≥ 22.12 and pnpm. Docker is not needed, and it runs on Windows, macOS and Linux.
 
@@ -116,14 +118,14 @@ The full table is in [`bench/results/2026-12-23-win32.md`](bench/results/2026-12
 
 With plain git, the same two tasks merge cleanly into a broken build.
 
-**Tests.** 470 unit and integration tests:
+**Tests.** 474 unit and integration tests:
 
 | Package   | Tests |
 | --------- | ----- |
 | protocol  | 40    |
 | radar     | 24    |
 | server    | 191   |
-| dashboard | 102   |
+| dashboard | 106   |
 | CLI       | 113   |
 
 End to end, over the built artifacts (the server bundle, the dashboard export, the CLI installed from its npm tarball):

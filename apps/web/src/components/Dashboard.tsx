@@ -45,8 +45,9 @@ function useHashRoute(): Route {
 
 export interface DashboardProps {
   session: Session;
-  onSignOut(notice?: string | null): void;
-  /** Injected in tests (fake fetch / WebSocket). */
+  /** Without it (the public demo) there is no session to leave. */
+  onSignOut?(notice?: string | null): void;
+  /** Another transport: fakes in tests, the in-page room in the demo. */
   storeOptions?: Partial<RoomStoreOptions>;
 }
 
@@ -54,7 +55,7 @@ export function Dashboard({ session, onSignOut, storeOptions }: DashboardProps) 
   // Creating the store has no side effects; the effect below starts and stops it.
   const store = useMemo(
     () => createRoomStore({ serverUrl: session.serverUrl, token: session.token, ...storeOptions }),
-    // storeOptions is a test seam and never changes during a session.
+    // storeOptions never changes during a session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [session],
   );
@@ -83,7 +84,7 @@ function DashboardBody({
 }: {
   store: RoomStore;
   session: Session;
-  onSignOut(notice?: string | null): void;
+  onSignOut?(notice?: string | null): void;
 }) {
   const state = useRoomState(store);
   const route = useHashRoute();
@@ -99,7 +100,7 @@ function DashboardBody({
         </p>
         <Button
           variant="primary"
-          onClick={() => onSignOut(null)}
+          onClick={() => onSignOut?.(null)}
           data-testid="unauthorized-signout"
         >
           Conectar con otro token
@@ -115,7 +116,7 @@ function DashboardBody({
         <h1>Conectando con {session.serverUrl}</h1>
         <ConnectionIndicator state={state} store={store} now={now} />
         {state.error ? <ErrorNote>{state.error}</ErrorNote> : null}
-        <Button variant="ghost" onClick={() => onSignOut(null)}>
+        <Button variant="ghost" onClick={() => onSignOut?.(null)}>
           Cambiar de servidor o token
         </Button>
       </div>
@@ -128,7 +129,7 @@ function DashboardBody({
 
   return (
     <RoomProvider value={{ store, state, snapshot, identity, isHuman, now }}>
-      <Shell route={route} onSignOut={() => onSignOut(null)} />
+      <Shell route={route} onSignOut={onSignOut && (() => onSignOut(null))} />
     </RoomProvider>
   );
 }
@@ -195,7 +196,7 @@ function ConnectionIndicator({
   );
 }
 
-function Shell({ route, onSignOut }: { route: Route; onSignOut(): void }) {
+function Shell({ route, onSignOut }: { route: Route; onSignOut?: (() => void) | undefined }) {
   const { store, state, snapshot, identity, isHuman, now } = useRoom();
   const approvals = useMemo(
     () => selectApprovals(snapshot, identity.member.id),
@@ -262,9 +263,11 @@ function Shell({ route, onSignOut }: { route: Route; onSignOut(): void }) {
           </span>
           {isHuman ? null : <Badge tone="agent">solo lectura</Badge>}
         </div>
-        <Button variant="ghost" size="small" onClick={onSignOut} data-testid="signout">
-          Salir
-        </Button>
+        {onSignOut ? (
+          <Button variant="ghost" size="small" onClick={onSignOut} data-testid="signout">
+            Salir
+          </Button>
+        ) : null}
       </header>
       {isHuman ? null : (
         <div className={s.banner} role="note" data-testid="agent-mode-banner">

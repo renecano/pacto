@@ -9,8 +9,14 @@ import type { NextConfig } from 'next';
  * maps to `./x.ts` through `extensionAlias`. Turbopack has no equivalent yet
  * (see docs/decisions.md).
  */
+const demo = process.env.PACTO_DEMO === '1';
+
 const config: NextConfig = {
   output: 'export',
+  // The public demo is a separate build of the `*.demo.tsx` entry points, so the
+  // scripted room never reaches the dashboard that the Pacto server ships.
+  // (Two extensions because Next's loader breaks with a list of one.)
+  ...(demo ? { distDir: 'out-demo', pageExtensions: ['demo.tsx', 'demo.ts'] } : {}),
   reactStrictMode: true,
   poweredByHeader: false,
   images: { unoptimized: true },

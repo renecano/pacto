@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import {
   ID_PREFIX,
   PactoEvent,
@@ -93,7 +92,7 @@ const ALPHABET = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 function randomString(n: number): string {
   let out = '';
-  for (const b of randomBytes(n)) out += ALPHABET[b % ALPHABET.length];
+  for (const b of crypto.getRandomValues(new Uint8Array(n))) out += ALPHABET[b % ALPHABET.length];
   return out;
 }
 
@@ -102,7 +101,7 @@ export function newId(kind: IdKind): string {
 }
 
 function newToken(kind: keyof typeof TOKEN_PREFIX): string {
-  return `${TOKEN_PREFIX[kind]}${randomBytes(32).toString('base64url')}`;
+  return `${TOKEN_PREFIX[kind]}${randomString(43)}`;
 }
 
 export class MockRoom {

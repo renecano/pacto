@@ -9,6 +9,7 @@
     "dev": "next dev --webpack",
     "mock": "tsx mock/main.ts",
     "build": "next build --webpack && vitest run --config vitest.export.config.ts",
+    "build:demo": "node scripts/build-demo.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"

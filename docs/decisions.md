@@ -367,3 +367,16 @@ Aun saturado, el sistema no pierde eventos, ningún cliente diverge del servidor
 - **No aprobar las herramientas de Pacto** y dejar que la persona las apruebe una a una: el servidor MCP no sabría qué sesión llama, y todas las sesiones de Codex de una persona serían un solo agente, como en Cursor.
 
 **Qué haría cambiar la decisión:** que Codex acepte `updatedInput` sin `allow` (entonces se quita la aprobación automática), o que cambie la gramática de `apply_patch` (el corpus se regenera contra la versión nueva y la prueba diferencial dice qué cambió).
+
+## 34. La demo pública es el dashboard real con la room simulada dentro de la página
+
+**Contexto.** Quien llega al proyecto quiere verlo funcionar sin instalar nada. El servidor necesita un proceso siempre encendido, por los WebSockets y el reparto de eventos en memoria (decisión 28), y una room pública compartida mezclaría a desconocidos que pueden escribir lo que quieran.
+
+**Elegida.** Un segundo build estático (`build:demo`) publicado en Vercel. El protocolo del servidor simulado (decisión 23) se separó de su transporte: `mock/protocol.ts` resuelve rutas y frames, `mock/server.ts` lo expone por HTTP y WebSocket, y `mock/browser.ts` lo conecta a los puntos de inyección `fetch` y `createWebSocket` que el store ya tenía. Todo lo que está por encima del transporte es el código de producción. Una barra avisa que es una simulación, permite cambiar de persona y reiniciar.
+
+La demo tiene sus propias entradas (`app/*.demo.tsx`, elegidas con `pageExtensions`). Un `import()` condicionado a una variable de entorno no bastaba: Next incluía el chunk de la demo también en el build normal.
+
+**Alternativas.**
+
+- **Una room pública en el servidor real**: exige cuentas de Fly y Turso, moderación y limpieza, y el visitante vería una room vacía si no hay nadie más.
+- **Solo el GIF del README**: muestra una sesión real, pero no se puede tocar.

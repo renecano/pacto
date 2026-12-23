@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -43,6 +43,17 @@ describe('static export served by the Pacto server', () => {
     const res = await app.request('/tareas');
     expect(res.status).toBe(200);
     expect(await res.text()).toBe(readFileSync(join(out, 'index.html'), 'utf8'));
+  });
+
+  it('does not ship the public demo', () => {
+    const chunks = join(out, '_next', 'static', 'chunks');
+    const scripts = readdirSync(chunks, { recursive: true, encoding: 'utf8' }).filter((f) =>
+      f.endsWith('.js'),
+    );
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const f of scripts) {
+      expect(readFileSync(join(chunks, f), 'utf8'), f).not.toContain('demo.invalid');
+    }
   });
 
   it('never leaves the export directory', async () => {
