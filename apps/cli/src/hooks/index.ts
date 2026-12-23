@@ -67,6 +67,43 @@ export function defaultHookDeps(
 const Peek = z.looseObject({ session_id: z.string().optional(), cwd: z.string().optional() });
 
 /**
+ * One line for PACTO_HOOK_LOG, a local record of what each hook decided (to
+ * see why an edit was blocked, or to prove a hook ran). Metadata only: never
+ * the payload, the prompt or the reason text, which can quote code.
+ */
+export function hookLogLine(
+  event: HookEvent,
+  client: HookClient,
+  stdin: string,
+  result: HookOutput | null,
+  now: Date = new Date(),
+): string {
+  let tool: string | null = null;
+  let session: string | null = null;
+  try {
+    const raw = JSON.parse(stdin) as { tool_name?: unknown; session_id?: unknown };
+    if (typeof raw.tool_name === 'string') tool = raw.tool_name.slice(0, 100);
+    if (typeof raw.session_id === 'string') session = raw.session_id.slice(0, 200);
+  } catch {
+    // not JSON: logged without tool or session
+  }
+  const h = result?.hookSpecificOutput as
+    | { permissionDecision?: unknown; additionalContext?: unknown; updatedInput?: unknown }
+    | undefined;
+  const outcome =
+    typeof h?.permissionDecision === 'string'
+      ? h.permissionDecision
+      : h?.updatedInput !== undefined
+        ? 'updated-input'
+        : h?.additionalContext !== undefined
+          ? 'context'
+          : result?.systemMessage !== undefined
+            ? 'message'
+            : 'none';
+  return `${JSON.stringify({ at: now.toISOString(), event, client, session, tool, outcome })}\n`;
+}
+
+/**
  * Run one hook. FAIL-OPEN: whatever happens (server down, slow, invalid
  * payload, a bug), the result is a JSON object to print with exit code 0 or
  * null for no output. It never throws and never contains a token.

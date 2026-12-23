@@ -112,7 +112,7 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
   );
   expect(init.code, init.stderr).toBe(0);
   const code = /Código de invitación para tu equipo: (\S+)/.exec(init.stdout)![1]!;
-  git(anaRepo, 'add', '.pacto', '.mcp.json', '.claude');
+  git(anaRepo, 'add', '.pacto', '.mcp.json', '.claude', '.codex');
   git(anaRepo, 'commit', '-q', '-m', 'chore: join Pacto room');
   git(anaRepo, 'push', '-q', 'origin', 'main');
   git(betoRepo, 'pull', '-q', '--ff-only');

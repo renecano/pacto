@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parse as parseToml } from 'smol-toml';
 import { UserError } from '../src/errors.js';
 import {
+  CODEX_FORWARDED_ENV,
   CODEX_HOOKS,
   HOOKS,
   isPactoHookCommand,
@@ -185,6 +186,7 @@ describe('mergeCodexConfig', () => {
           command: 'npx',
           args: ['-y', 'pacto-agents@0.1.0', 'mcp'],
           env: { PACTO_AGENT_TOOL: 'codex' },
+          env_vars: [...CODEX_FORWARDED_ENV],
         },
       },
     });
@@ -202,6 +204,7 @@ describe('mergeCodexConfig', () => {
       'command = "pacto"',
       'args = ["mcp"]',
       'startup_timeout_sec = 20',
+      'env_vars = ["HTTPS_PROXY", "PACTO_HOME"]',
       '',
       '[mcp_servers.pacto.env]',
       'PACTO_AGENT_LABEL = "Back (Codex)"',
@@ -226,6 +229,15 @@ describe('mergeCodexConfig', () => {
       args: ['-y', 'pacto-agents@0.1.0', 'mcp'],
       startup_timeout_sec: 20,
       env: { PACTO_AGENT_LABEL: 'Back (Codex)', PACTO_AGENT_TOOL: 'codex' },
+      // The user's list first, Pacto's missing ones appended, no duplicates.
+      env_vars: [
+        'HTTPS_PROXY',
+        'PACTO_HOME',
+        'PACTO_SERVER',
+        'PACTO_TOKEN',
+        'PACTO_AGENT_LABEL',
+        'PACTO_DEBUG',
+      ],
     });
     // Running again changes nothing.
     expect(mergeCodexConfig(text, entry)).toBe(text);

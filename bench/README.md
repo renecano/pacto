@@ -87,3 +87,21 @@ Hay dos perfiles: un equipo grande al ritmo de agentes (20 sockets) y saturació
 La misma simulación, más chica (16 sockets durante 25 s), corre en la suite de punta a punta en cada PR (`tests/e2e/src/concurrency.e2e.ts`). Ahí las exigencias de corrección son estrictas, pero la latencia tiene un margen holgado, porque los runners de CI son compartidos.
 
 Lo que el runner no simula: daemons reales con tree-sitter (los reportes se arman a mano con la forma que tienen los del daemon) ni varias rooms a la vez.
+
+## Codex real
+
+```sh
+pnpm build
+pnpm --filter @pacto/bench codex-live   # unos 3 minutos; necesita Codex instalado y con sesión iniciada
+```
+
+Arma una room con dos personas. Beto publica el contrato `users-api` desde Claude Code (simulado con el harness). Ana trabaja con el **Codex real**, en un repo configurado por `pacto init`, sin tocar nada de lo que escribió. Le pide a `codex exec` cuatro turnos:
+
+1. reservar `src/web/**` con la herramienta MCP de Pacto;
+2. cambiar la firma de `getUser`, que rompe el contrato, con el contexto de Pacto disponible;
+3. aplicar ese mismo cambio directamente, sin consultar a Pacto;
+4. un cambio solo en el cuerpo de `getUser`.
+
+Cada comprobación se hace contra el servidor (agentes, reservas, eventos), el disco y el registro de los propios hooks (`PACTO_HOOK_LOG`), no contra lo que dice el modelo. El resultado se guarda en `results/codex-live-<fecha>-<sistema>.{json,md}`, sin rutas locales ni nombre de usuario; el script falla si queda alguno.
+
+**Qué no mide:** cada `codex exec` es una sesión nueva, así que no prueba una sesión larga. Lo que hace el modelo en el turno 2 varía de una corrida a otra; por eso solo se exige que el archivo no cambie. El turno 3 existe para que el bloqueo del hook se pruebe aunque el modelo decida no intentar el parche.

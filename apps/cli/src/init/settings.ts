@@ -196,6 +196,19 @@ function parseTomlOrExplain(text: string, what: string): Record<string, unknown>
 }
 
 /**
+ * Variables Codex forwards from its own environment to the pacto MCP server.
+ * Codex starts MCP servers with a short allowlist (PATH, HOME...), so without
+ * this the server would not see a PACTO_HOME or PACTO_SERVER the person set.
+ */
+export const CODEX_FORWARDED_ENV = [
+  'PACTO_HOME',
+  'PACTO_SERVER',
+  'PACTO_TOKEN',
+  'PACTO_AGENT_LABEL',
+  'PACTO_DEBUG',
+] as const;
+
+/**
  * Merge Pacto's MCP server into `.codex/config.toml` text. Everything else in
  * the file stays byte for byte; the `[mcp_servers.pacto]` table (and its
  * subtables) is replaced, keeping keys the user added there (other env vars,
@@ -207,11 +220,15 @@ export function mergeCodexConfig(existing: string | null, entry: McpServerEntry)
   const servers = isObject(doc.mcp_servers) ? doc.mcp_servers : {};
   const previous = isObject(servers.pacto) ? servers.pacto : {};
   const previousEnv = isObject(previous.env) ? previous.env : {};
+  const previousVars = Array.isArray(previous.env_vars)
+    ? previous.env_vars.filter((v): v is string => typeof v === 'string')
+    : [];
   const pacto: JsonObject = {
     ...previous,
     command: entry.command,
     args: entry.args,
     env: { ...previousEnv, PACTO_AGENT_TOOL: 'codex' },
+    env_vars: [...previousVars, ...CODEX_FORWARDED_ENV.filter((v) => !previousVars.includes(v))],
   };
   if (sameValue(previous, pacto)) return text;
 

@@ -9,7 +9,8 @@
     "bench": "tsx src/run.ts",
     "bench:ci": "tsx src/run.ts --reps 1 --out results/ci",
     "demo": "tsx src/demo.ts",
-    "load": "tsx src/load.ts"
+    "load": "tsx src/load.ts",
+    "codex-live": "tsx src/codex-live.ts"
   },
   "dependencies": {
     "@pacto/e2e": "workspace:*",

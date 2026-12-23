@@ -344,3 +344,26 @@ Aun saturado, el sistema no pierde eventos, ningún cliente diverge del servidor
 - **`synchronous = NORMAL` en SQLite:** el fsync pesa un 3 %, y relajarlo cambia durabilidad por casi nada.
 
 **Qué haría cambiar la decisión:** medir en Turso. Allí cada consulta es un viaje de red, y la recomputación completa hace varias por escritura. Si el techo queda cerca del ritmo de un equipo real, el radar incremental pasa a ser el siguiente trabajo.
+
+## 33. Codex con hooks: el parche se interpreta como lo aplica Codex, y las herramientas de Pacto se aprueban solas
+
+**Contexto.** Codex 0.156 tiene hooks con los mismos eventos, la misma entrada y la misma salida que Claude Code (se comprobó con `codex exec` real). Hay tres diferencias que importan:
+
+- **Edita con un parche.** No hay `Edit` ni `Write`: hay una sola herramienta, `apply_patch`, cuyo texto puede agregar, modificar, borrar y mover varios archivos.
+- **Una entrada reescrita solo vale con `allow`.** Codex aplica `updatedInput` solo si el hook devuelve también `permissionDecision: "allow"`. Sin eso, el `session_id` que el hook añade no llega al servidor MCP.
+- **Corre los hooks con Windows PowerShell 5.1** en Windows, y no define `CLAUDE_PROJECT_DIR` (pero puede heredarlo si se abre desde una terminal de Claude Code).
+
+**Elegida.**
+
+- **El mismo `pacto hook`, con `--client codex`**, en vez de un segundo programa. Cambia la herramienta con la que se registra el agente, ignora `CLAUDE_PROJECT_DIR` y lee `apply_patch`.
+- **Interpretar el parche exactamente como Codex.** `apply-patch.ts` traduce el analizador y el aplicador de Codex 0.156, con sus dos modos de fin de línea. El predeterminado normaliza a LF; `CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS=1` conserva CRLF, y es el único modo en la rama principal de Codex. Se verifica contra 400 parches aleatorios aplicados por el binario real (`scripts/codex-patch-corpus.ts`), y el resultado coincide en todos, incluidos los 34 que Codex rechaza. Con el contenido de antes y de después de cada archivo, el resto del hook es el de Claude Code: un `checkEdit` por archivo, hasta 50, y un solo `deny` que nombra solo los archivos que rompen un contrato.
+- **Aprobar solas las herramientas MCP de Pacto en Codex.** Es el precio de que cada sesión de Codex sea su propio agente. Las herramientas de Pacto solo coordinan; las decisiones de personas (aprobar propuestas, contestar preguntas, decidir cambios en tareas ajenas, resolver alertas) no son herramientas MCP, y el servidor las rechaza con token de agente.
+- **Salida del hook en ASCII** (`\uXXXX` para todo lo demás): es el mismo JSON, y no depende de la página de códigos de PowerShell.
+
+**Alternativas.**
+
+- **Leer solo las rutas del parche**, sin reconstruir el contenido: solo revisaría reservas de rutas. No podría bloquear la ruptura de un contrato, que es lo que más importa.
+- **Aplicar el parche con el propio Codex** (`codex --codex-run-as-apply-patch`) en una copia temporal: daría el resultado exacto sin traducir nada, pero obliga a copiar los archivos afectados y a lanzar un proceso más en cada edición, dentro de un hook con 10 s de límite. Además depende de una opción interna de Codex. Se usa solo para generar el corpus de pruebas.
+- **No aprobar las herramientas de Pacto** y dejar que la persona las apruebe una a una: el servidor MCP no sabría qué sesión llama, y todas las sesiones de Codex de una persona serían un solo agente, como en Cursor.
+
+**Qué haría cambiar la decisión:** que Codex acepte `updatedInput` sin `allow` (entonces se quita la aprobación automática), o que cambie la gramática de `apply_patch` (el corpus se regenera contra la versión nueva y la prueba diferencial dice qué cambió).

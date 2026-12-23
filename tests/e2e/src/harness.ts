@@ -3,9 +3,10 @@
  * artifacts as a user gets them: the server bundle (`apps/server/dist`), the
  * dashboard export (`apps/web/out`) and the CLI packed with `pnpm pack` and
  * installed from the tarball with npm into a clean folder. Hooks are run with
- * the exact command `pacto init` wrote into `.claude/settings.json`, through a
- * shell, the way Claude Code runs them; the MCP server is launched with the
- * exact command from `.mcp.json`.
+ * the exact command `pacto init` wrote into `.claude/settings.json` (Claude
+ * Code) or `.codex/hooks.json` (Codex), through a shell, the way the tool runs
+ * them; the MCP server is launched with the exact command from `.mcp.json` or
+ * `.codex/config.toml`.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -17,6 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { PactoClient } from '@pacto/protocol';
+import { parse as parseToml } from 'smol-toml';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const SERVER_MAIN = join(ROOT, 'apps', 'server', 'dist', 'main.js');
@@ -241,16 +243,31 @@ export function startDaemon(
   return { lines, stop: () => stopChild(child) };
 }
 
-// ---------------------------------------------------------------- Claude Code
+// ---------------------------------------------------------------- Claude Code and Codex
+
+/** The AI tool a session simulates. */
+export type AgentClient = 'claude-code' | 'codex';
 
 interface HookEntry {
   matcher?: string;
   hooks: { type: string; command: string; timeout?: number }[];
 }
 
+/** Where each tool reads its hooks from in the repo. */
+function hooksFile(repo: string, client: AgentClient): string {
+  return client === 'codex'
+    ? join(repo, '.codex', 'hooks.json')
+    : join(repo, '.claude', 'settings.json');
+}
+
 /** The command `pacto init` registered for this event (and tool, if any). */
-export function hookCommand(repo: string, event: string, toolName?: string): string {
-  const settings = JSON.parse(readFileSync(join(repo, '.claude', 'settings.json'), 'utf8')) as {
+export function hookCommand(
+  repo: string,
+  event: string,
+  toolName?: string,
+  client: AgentClient = 'claude-code',
+): string {
+  const settings = JSON.parse(readFileSync(hooksFile(repo, client), 'utf8')) as {
     hooks: Record<string, HookEntry[]>;
   };
   const entries = settings.hooks[event] ?? [];
@@ -268,18 +285,25 @@ export interface HookRun {
   ms: number;
 }
 
-/** Run a hook exactly like Claude Code: the configured command, JSON on stdin. */
+/**
+ * Run a hook exactly like the tool does: the configured command, JSON on
+ * stdin, in the session's directory. Claude Code also sets CLAUDE_PROJECT_DIR;
+ * Codex sets nothing.
+ */
 export async function runHook(
   repo: string,
   home: string,
   payload: Record<string, unknown> & { hook_event_name: string; tool_name?: string },
+  client: AgentClient = 'claude-code',
 ): Promise<HookRun> {
-  const command = hookCommand(repo, payload.hook_event_name, payload.tool_name);
+  const command = hookCommand(repo, payload.hook_event_name, payload.tool_name, client);
   const started = Date.now();
   const child = spawn(command, {
     cwd: repo,
     shell: true,
-    env: childEnv({ PACTO_HOME: home, CLAUDE_PROJECT_DIR: repo }),
+    env: childEnv(
+      client === 'codex' ? { PACTO_HOME: home } : { PACTO_HOME: home, CLAUDE_PROJECT_DIR: repo },
+    ),
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   let stdout = '';
@@ -303,20 +327,37 @@ export function hookDecision(run: HookRun): { decision?: string; reason?: string
   return { decision: h?.permissionDecision, reason: h?.permissionDecisionReason };
 }
 
-/** A Claude Code session: its id, hook payloads and an MCP client. */
+/**
+ * A Claude Code or Codex session: its id, hook payloads (in that tool's
+ * shape) and an MCP client started from that tool's config.
+ */
 export class AgentSession {
   readonly sessionId: string;
   private mcp: Client | null = null;
+  private turn = 0;
 
   constructor(
     readonly repo: string,
     readonly home: string,
     n: number,
+    readonly client: AgentClient = 'claude-code',
   ) {
     this.sessionId = `0b5e55e0-e2e0-4c00-8000-${String(n).padStart(12, '0')}`;
   }
 
   private base(event: string): Record<string, unknown> & { hook_event_name: string } {
+    if (this.client === 'codex') {
+      // Codex 0.156's payload: no transcript file in exec mode, model and turn id.
+      return {
+        session_id: this.sessionId,
+        transcript_path: null,
+        cwd: this.repo,
+        hook_event_name: event,
+        model: 'gpt-5.5-codex',
+        permission_mode: 'default',
+        turn_id: `turn-${this.turn}`,
+      };
+    }
     return {
       session_id: this.sessionId,
       transcript_path: join(this.home, `${this.sessionId}.jsonl`),
@@ -326,20 +367,46 @@ export class AgentSession {
     };
   }
 
+  private run(payload: Record<string, unknown> & { hook_event_name: string; tool_name?: string }) {
+    return runHook(this.repo, this.home, payload, this.client);
+  }
+
   start() {
-    return runHook(this.repo, this.home, {
+    return this.run({
       ...this.base('SessionStart'),
       source: 'startup',
-      model: 'claude-opus-5-5',
+      ...(this.client === 'codex' ? {} : { model: 'claude-opus-5-5' }),
     });
   }
 
   prompt(prompt: string) {
-    return runHook(this.repo, this.home, { ...this.base('UserPromptSubmit'), prompt });
+    this.turn++;
+    return this.run({ ...this.base('UserPromptSubmit'), prompt });
+  }
+
+  /** Codex: apply_patch is checked before Codex applies it. */
+  prePatch(patch: string) {
+    return this.run({
+      ...this.base('PreToolUse'),
+      tool_name: 'apply_patch',
+      tool_input: { command: patch },
+      tool_use_id: `call_e2e_${Date.now()}`,
+    });
+  }
+
+  /** Codex: PostToolUse after a patch applied. */
+  postPatch(patch: string, files: string[]) {
+    return this.run({
+      ...this.base('PostToolUse'),
+      tool_name: 'apply_patch',
+      tool_input: { command: patch },
+      tool_response: `Exit code: 0\nOutput:\nSuccess. Updated the following files:\n${files.map((f) => `M ${f}`).join('\n')}\n`,
+      tool_use_id: `call_e2e_${Date.now()}`,
+    });
   }
 
   preEdit(rel: string, oldString: string, newString: string) {
-    return runHook(this.repo, this.home, {
+    return this.run({
       ...this.base('PreToolUse'),
       tool_name: 'Edit',
       tool_input: {
@@ -353,7 +420,7 @@ export class AgentSession {
   }
 
   postEdit(rel: string, oldString: string, newString: string) {
-    return runHook(this.repo, this.home, {
+    return this.run({
       ...this.base('PostToolUse'),
       tool_name: 'Edit',
       tool_input: {
@@ -368,7 +435,7 @@ export class AgentSession {
   }
 
   stopHook() {
-    return runHook(this.repo, this.home, {
+    return this.run({
       ...this.base('Stop'),
       stop_hook_active: false,
       last_assistant_message: 'Listo.',
@@ -383,15 +450,18 @@ export class AgentSession {
     name: string,
     args: Record<string, unknown>,
   ): Promise<{ text: string; isError: boolean }> {
-    const pre = await runHook(this.repo, this.home, {
+    const pre = await this.run({
       ...this.base('PreToolUse'),
       tool_name: `mcp__pacto__${name}`,
       tool_input: args,
       tool_use_id: `toolu_e2e_${Date.now()}`,
     });
-    const updated = (pre.output?.hookSpecificOutput as { updatedInput?: Record<string, unknown> })
-      ?.updatedInput;
-    const client = await this.client();
+    const h = pre.output?.hookSpecificOutput as
+      { updatedInput?: Record<string, unknown>; permissionDecision?: string } | undefined;
+    // Codex applies a rewritten input only together with permissionDecision "allow".
+    const updated =
+      this.client === 'codex' && h?.permissionDecision !== 'allow' ? undefined : h?.updatedInput;
+    const client = await this.mcpClient();
     const res = (await client.callTool({ name, arguments: updated ?? args })) as {
       content: { type: string; text?: string }[];
       isError?: boolean;
@@ -402,31 +472,49 @@ export class AgentSession {
     };
   }
 
-  private async client(): Promise<Client> {
-    if (this.mcp) return this.mcp;
+  /** The pacto MCP server entry from this tool's config. */
+  private mcpEntry(): { command: string; args?: string[]; env?: Record<string, string> } {
+    if (this.client === 'codex') {
+      const config = parseToml(readFileSync(join(this.repo, '.codex', 'config.toml'), 'utf8')) as {
+        mcp_servers?: Record<
+          string,
+          { command: string; args?: string[]; env?: Record<string, string> }
+        >;
+      };
+      const entry = config.mcp_servers?.pacto;
+      if (!entry) throw new Error('.codex/config.toml has no pacto server');
+      return entry;
+    }
     const mcpJson = JSON.parse(readFileSync(join(this.repo, '.mcp.json'), 'utf8')) as {
       mcpServers: Record<string, { command: string; args?: string[] }>;
     };
     const entry = mcpJson.mcpServers.pacto;
     if (!entry) throw new Error('.mcp.json has no pacto server');
+    return entry;
+  }
+
+  private async mcpClient(): Promise<Client> {
+    if (this.mcp) return this.mcp;
+    const entry = this.mcpEntry();
+    const env =
+      this.client === 'codex'
+        ? childEnv({ PACTO_HOME: this.home, ...entry.env })
+        : childEnv({ PACTO_HOME: this.home, CLAUDE_PROJECT_DIR: this.repo });
     const transport = new StdioClientTransport({
       command: entry.command,
       args: entry.args ?? [],
       cwd: this.repo,
-      env: childEnv({ PACTO_HOME: this.home, CLAUDE_PROJECT_DIR: this.repo }) as Record<
-        string,
-        string
-      >,
+      env: env as Record<string, string>,
       stderr: 'ignore',
     });
-    const client = new Client({ name: 'claude-code-e2e', version: '0.0.0' });
+    const client = new Client({ name: `${this.client}-e2e`, version: '0.0.0' });
     await client.connect(transport);
     this.mcp = client;
     return client;
   }
 
   async toolNames(): Promise<string[]> {
-    const client = await this.client();
+    const client = await this.mcpClient();
     return (await client.listTools()).tools.map((t) => t.name).sort();
   }
 

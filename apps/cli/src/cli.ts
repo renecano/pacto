@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { Command, Option } from 'commander';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -10,6 +11,7 @@ import {
   HOOK_EVENTS,
   defaultHookDeps,
   hookJson,
+  hookLogLine,
   isHookClient,
   isHookEvent,
   runHook,
@@ -140,6 +142,13 @@ program
       const client = opts.client && isHookClient(opts.client) ? opts.client : 'claude-code';
       const stdin = await readStdin();
       const result = await runHook(event, stdin, defaultHookDeps(process.env, client));
+      if (process.env.PACTO_HOOK_LOG) {
+        try {
+          appendFileSync(process.env.PACTO_HOOK_LOG, hookLogLine(event, client, stdin, result));
+        } catch {
+          // a log that cannot be written never blocks the hook
+        }
+      }
       finish(result ? `${redactTokens(hookJson(result))}\n` : null);
     } catch {
       finish(

@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { UserError } from '../src/errors.js';
 import { parse as parseToml } from 'smol-toml';
 import { parseTools, runInit, type InitOptions } from '../src/init/index.js';
-import { CODEX_HOOKS, HOOKS, stripPactoHooks } from '../src/init/settings.js';
+import { CODEX_FORWARDED_ENV, CODEX_HOOKS, HOOKS, stripPactoHooks } from '../src/init/settings.js';
 import { getMemberCredential } from '../src/store.js';
 import { CLI_VERSION } from '../src/version.js';
 import { gitInit, rmrf, startTestServer, tempDir, write, type TestServer } from './helpers.js';
@@ -91,6 +91,7 @@ describe('pacto init', () => {
           command: 'npx',
           args: ['-y', `pacto-agents@${CLI_VERSION}`, 'mcp'],
           env: { PACTO_AGENT_TOOL: 'codex' },
+          env_vars: [...CODEX_FORWARDED_ENV],
         },
       },
     });

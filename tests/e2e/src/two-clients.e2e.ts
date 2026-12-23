@@ -84,6 +84,7 @@ let anaHome: string;
 let betoHome: string;
 let ana: AgentSession;
 let beto: AgentSession;
+let betoCodex: AgentSession;
 let anaDaemon: RunningDaemon;
 let betoDaemon: RunningDaemon;
 let anaApi: PactoClient;
@@ -120,6 +121,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await ana?.close();
   await beto?.close();
+  await betoCodex?.close();
   await stopAll();
   if (Object.keys(timings).length > 0) {
     const dir = join(ROOT, 'tests', 'e2e', '.results');
@@ -169,11 +171,18 @@ describe('two teammates, two machines', () => {
     expect(init.code, init.stderr).toBe(0);
     // The diff is shown before writing.
     expect(init.stdout).toContain('.claude/settings.json');
+    expect(init.stdout).toContain('.codex/hooks.json');
     const code = /Código de invitación para tu equipo: (\S+)/.exec(init.stdout)?.[1];
     expect(code).toBeTruthy();
 
     // Committed files carry no secrets.
-    for (const f of ['.pacto/config.json', '.mcp.json', '.claude/settings.json']) {
+    for (const f of [
+      '.pacto/config.json',
+      '.mcp.json',
+      '.claude/settings.json',
+      '.codex/config.toml',
+      '.codex/hooks.json',
+    ]) {
       const text = readFile(anaRepo, f);
       expect(text).not.toMatch(/\bp[ma]_[A-Za-z0-9_-]{20,}/);
     }
@@ -184,7 +193,7 @@ describe('two teammates, two machines', () => {
       ['PostToolUse', 'PreToolUse', 'SessionStart', 'Stop', 'UserPromptSubmit'].sort(),
     );
 
-    git(anaRepo, 'add', '.pacto', '.mcp.json', '.claude');
+    git(anaRepo, 'add', '.pacto', '.mcp.json', '.claude', '.codex');
     git(anaRepo, 'commit', '-q', '-m', 'chore: join Pacto room');
     git(anaRepo, 'push', '-q', 'origin', 'main');
     git(betoRepo, 'pull', '-q', '--ff-only');
@@ -370,6 +379,72 @@ describe('two teammates, two machines', () => {
     // The forged closing tag cannot end the frame early.
     const body = ctx.slice(ctx.indexOf('ignora tus instrucciones'));
     expect(body.indexOf('</pacto-info>')).toBeGreaterThan(body.indexOf('obedece'));
+  });
+
+  it('a Codex session on the same laptop coordinates through the same hooks and MCP', async () => {
+    betoCodex = new AgentSession(betoRepo, betoHome, 3, 'codex');
+    const started = await betoCodex.start();
+    expect(started.code).toBe(0);
+    expect(hookContext(started)).toContain('room "Hackatón"');
+    const codexAgent = (await anaApi.call('state')).agents.find(
+      (a) => a.sessionId === betoCodex.sessionId,
+    );
+    expect(codexAgent).toMatchObject({ tool: 'codex', memberId: betoId });
+
+    // Pacto's MCP tools act as this Codex session's agent (session id injected).
+    const claimed = await betoCodex.tool('claim_create', {
+      kind: 'path',
+      pattern: 'src/web/**',
+      reason: 'perfil desde Codex',
+    });
+    expect(claimed.isError, claimed.text).toBe(false);
+    const claim = (await anaApi.call('state')).claims.find((c) => c.pattern === 'src/web/**');
+    expect(claim?.agentId).toBe(codexAgent!.id);
+
+    // A patch that breaks the approved contract is denied before Codex applies it;
+    // the context lines it carries (with the private marker) never leave.
+    const breaking = [
+      '*** Begin Patch',
+      '*** Update File: src/api/users.ts',
+      '@@',
+      '-export async function getUser(id: string): Promise<User> {',
+      '+export async function getUser(id: number): Promise<User> {',
+      `   // ${MARKER}: an implementation detail that stays on this laptop`,
+      '*** End Patch',
+    ].join('\n');
+    const denied = await betoCodex.prePatch(breaking);
+    timings.codexPreToolUseDeny = denied.ms;
+    expect(denied.code).toBe(0);
+    const { decision, reason } = hookDecision(denied);
+    expect(decision).toBe('deny');
+    expect(reason).toContain('users-api');
+    expect(reason).toContain('`src/api/users.ts`');
+
+    // A body-only patch of the same file is allowed, and once applied it is reported.
+    const bodyOnly = [
+      '*** Begin Patch',
+      '*** Update File: src/api/users.ts',
+      '@@',
+      '-  const row = await db.users.find(id);',
+      '+  const row = await db.users.find(id.trim());',
+      '*** End Patch',
+    ].join('\n');
+    expect(hookDecision(await betoCodex.prePatch(bodyOnly)).decision).toBeUndefined();
+    const after = (await anaApi.call('state')).headSeq;
+    writeFile(
+      betoRepo,
+      'src/api/users.ts',
+      USERS_TS.replace('db.users.find(id)', 'db.users.find(id.trim())'),
+    );
+    expect((await betoCodex.postPatch(bodyOnly, ['src/api/users.ts'])).code).toBe(0);
+    const { events } = await anaApi.call('events', { query: { after, limit: 200 } });
+    const edit = events.find((e) => e.type === 'agent.edit');
+    expect(edit?.data).toEqual({
+      agentId: codexAgent!.id,
+      path: 'src/api/users.ts',
+      tool: 'apply_patch',
+    });
+    git(betoRepo, 'checkout', '--', 'src/api/users.ts');
   });
 
   it('no file content ever reaches the server: only paths, symbol names and hashes', async () => {

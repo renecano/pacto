@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AGENT_INFO_NOTICE, PactoClient, type PactoEvent } from '@pacto/protocol';
-import { hookJson, runHook, type HookEvent } from '../src/hooks/index.js';
+import { hookJson, hookLogLine, runHook, type HookEvent } from '../src/hooks/index.js';
 import { loadSession, saveMemberCredential } from '../src/store.js';
 import {
   fakeContractsModule,
@@ -764,5 +764,41 @@ describe('hook output encoding', () => {
     const text = hookJson(value);
     expect(text).toMatch(/^[\x20-\x7e]*$/);
     expect(JSON.parse(text)).toEqual(value);
+  });
+});
+
+describe('PACTO_HOOK_LOG line', () => {
+  const at = new Date('2026-12-23T10:00:00.000Z');
+  it('records event, client, session, tool and outcome, never the payload or the reason', () => {
+    const stdin = JSON.stringify({
+      session_id: 's-1',
+      tool_name: 'apply_patch',
+      tool_input: { command: '*** Begin Patch\nsecreto\n*** End Patch' },
+    });
+    const deny = {
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason: 'rompe users-api: getUser(id: string)',
+      },
+    };
+    const line = hookLogLine('pre-tool-use', 'codex', stdin, deny, at);
+    expect(JSON.parse(line)).toEqual({
+      at: at.toISOString(),
+      event: 'pre-tool-use',
+      client: 'codex',
+      session: 's-1',
+      tool: 'apply_patch',
+      outcome: 'deny',
+    });
+    expect(line).not.toContain('secreto');
+    expect(line).not.toContain('getUser');
+    const outcome = (r: Record<string, unknown> | null) =>
+      (JSON.parse(hookLogLine('stop', 'claude-code', 'no es json', r, at)) as { outcome: string })
+        .outcome;
+    expect(outcome({ hookSpecificOutput: { updatedInput: {} } })).toBe('updated-input');
+    expect(outcome({ hookSpecificOutput: { additionalContext: 'x' } })).toBe('context');
+    expect(outcome({ systemMessage: 'x' })).toBe('message');
+    expect(outcome(null)).toBe('none');
   });
 });
