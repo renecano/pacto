@@ -1,0 +1,32 @@
+diff --git a/src/api/users.ts b/src/api/users.ts
+index 346f9c8..b1a5e8f 100644
+--- a/src/api/users.ts
++++ b/src/api/users.ts
+@@ -2,23 +2,23 @@ import { cache, db } from './db';
+ 
+ export interface User {
+   id: string;
+-  name: string;
++  fullName: string;
+   email: string;
+ }
+ 
+ export async function getUser(id: string): Promise<User> {
+   const row = await db.users.find(id);
+-  const user = { id: row.id, name: row.name, email: row.email };
++  const user = { id: row.id, fullName: row.name, email: row.email };
+   return user;
+ }
+ 
+ export async function listUsers(): Promise<User[]> {
+   const rows = await db.users.all();
+-  return rows.map((r) => ({ id: r.id, name: r.name, email: r.email }));
++  return rows.map((r) => ({ id: r.id, fullName: r.name, email: r.email }));
+ }
+ 
+ export function displayName(user: User): string {
+-  return user.name.trim();
++  return user.fullName.trim();
+ }
+ 
+ export function isCached(id: string): boolean {

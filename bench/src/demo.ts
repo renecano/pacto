@@ -19,8 +19,8 @@
  * --max-budget-usd.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { homedir, userInfo } from 'node:os';
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { PactoClient, type PactoEvent } from '@pacto/protocol';
 import {
@@ -36,8 +36,10 @@ import {
   startDaemon,
   stopAll,
   tempDir,
+  waitFor,
   type InstalledCli,
 } from '@pacto/e2e/harness';
+import { DashboardRecorder } from './recorder.js';
 import { cloneFor, createOrigin, typecheck } from './truth.js';
 
 const MODEL = process.env.PACTO_DEMO_MODEL ?? 'sonnet';
@@ -74,12 +76,12 @@ interface SessionRun {
 }
 
 function claudeBin(): string {
-  const r = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['claude'], {
-    encoding: 'utf8',
-  });
-  const first = r.stdout.split(/\r?\n/).find((l) => l.trim());
-  if (r.status !== 0 || !first) throw new Error('`claude` CLI not found in PATH');
-  return first.trim();
+  // By name: Node resolves claude(.exe) from PATH. Asking `where`/`which` for
+  // the full path breaks on Windows when the user folder has non-ASCII
+  // characters (the console code page mangles them).
+  const r = spawnSync('claude', ['--version'], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`\`claude\` CLI not usable: ${r.error?.message ?? r.stderr}`);
+  return 'claude';
 }
 
 function runClaude(
@@ -168,16 +170,28 @@ function runClaude(
 }
 
 /** Paths, user names, tokens and the git email never reach the published files. */
-function sanitizer(work: string, homes: string[]): (text: string) => string {
+function sanitizer(works: string[], homes: string[]): (text: string) => string {
+  // Every spelling a path takes in transcripts and events: escaped, Windows,
+  // POSIX, URL-encoded (with and without the drive) and the folder name
+  // Claude Code derives from it (C--Users-…).
   const variants = (p: string) => {
     const fwd = slash(p);
     const back = fwd.replace(/\//g, '\\');
-    return [back.replace(/\\/g, '\\\\'), back, fwd];
+    const url = encodeURI(fwd);
+    return [
+      back.replace(/\\/g, '\\\\'),
+      back,
+      fwd,
+      url,
+      url.replace(/^[A-Za-z]:/, ''),
+      p.replace(/[^A-Za-z0-9]/g, '-'),
+    ];
   };
   const pairs: [string, string][] = [
-    ...variants(work).map((v): [string, string] => [v, '<work>']),
+    ...works.flatMap((w) => variants(w).map((v): [string, string] => [v, '<work>'])),
     ...homes.flatMap((h, i) => variants(h).map((v): [string, string] => [v, `<pacto-home-${i}>`])),
     ...variants(homedir()).map((v): [string, string] => [v, '<home>']),
+    ...variants(tmpdir()).map((v): [string, string] => [v, '<tmp>']),
   ];
   const email = spawnSync('git', ['config', '--global', 'user.email'], {
     encoding: 'utf8',
@@ -188,9 +202,37 @@ function sanitizer(work: string, homes: string[]): (text: string) => string {
     for (const [from, to] of pairs) if (from) out = out.split(from).join(to);
     out = out.replace(/\bp[ma]_[A-Za-z0-9_-]{20,}/g, (t) => `${t.slice(0, 3)}<redacted>`);
     if (email) out = out.split(email).join('<email>');
-    if (user && user.length > 2) out = out.split(user).join('<user>');
+    if (user && user.length > 2) {
+      for (const u of [user, encodeURIComponent(user)]) out = out.split(u).join('<user>');
+    }
     return out;
   };
+}
+
+/** What must never appear in anything published: the machine's user, home and git email. */
+function personalNeedles(): string[] {
+  const user = userInfo().username;
+  const email = spawnSync('git', ['config', '--global', 'user.email'], {
+    encoding: 'utf8',
+  }).stdout.trim();
+  return [
+    user.length > 2 ? user : '',
+    user.length > 2 ? encodeURIComponent(user) : '',
+    homedir().replace(/[^A-Za-z0-9]/g, '-'),
+    slash(homedir()),
+    email,
+  ].filter(Boolean);
+}
+
+/** Last line of defense: refuse to write a file that still names the machine's user. */
+function assertPublishable(files: Record<string, string>): void {
+  const needles = personalNeedles();
+  const leaks = Object.entries(files).flatMap(([name, text]) =>
+    needles.filter((n) => text.includes(n)).map(() => name),
+  );
+  if (leaks.length > 0) {
+    throw new Error(`refusing to publish: personal data left in ${[...new Set(leaks)].join(', ')}`);
+  }
 }
 
 function summarizeTranscript(run: SessionRun) {
@@ -204,7 +246,8 @@ function summarizeTranscript(run: SessionRun) {
     } catch {
       continue;
     }
-    if (m.type === 'system' && typeof m.subtype === 'string' && m.subtype.startsWith('hook')) {
+    // One hook_response per hook run (hook_started/hook_progress would count it twice).
+    if (m.type === 'system' && m.subtype === 'hook_response') {
       const name = String(m.hook_event ?? m.hook_name ?? m.subtype);
       hooks[name] = (hooks[name] ?? 0) + 1;
       const out = JSON.stringify(m);
@@ -226,15 +269,28 @@ async function main(): Promise<void> {
   const stamp = new Date().toISOString().slice(0, 10);
   const outDir = join(ROOT, 'examples', 'hackathon-demo', `run-${stamp}`);
   mkdirSync(outDir, { recursive: true });
+  // On Windows the temp folder can come as an 8.3 short path (C:\Users\USUARI~1\…).
+  // Claude Code's permissions do not recognize it as inside the project (the
+  // agents could not even read their files), so everything the sessions, hooks
+  // and daemons see uses the real long path. Node's cpSync fails on long paths
+  // with non-ASCII characters, so the fixture copy keeps the short one.
+  const real = (p: string) => realpathSync.native(p);
   const work = tempDir('pacto-demo-');
-  const homes = { ana: tempDir('pacto-demo-ana-'), beto: tempDir('pacto-demo-beto-') };
-  const clean = sanitizer(work, [homes.ana, homes.beto]);
+  const homes = { ana: real(tempDir('pacto-demo-ana-')), beto: real(tempDir('pacto-demo-beto-')) };
+  const clean = sanitizer([work, real(work)], [homes.ana, homes.beto]);
   const log = (s: string) => process.stdout.write(`${s}\n`);
   const cli: InstalledCli = installCliFromTarball(work);
   const server = await startBuiltServer(work);
   try {
     createOrigin(work);
-    const repos = { ana: cloneFor(work, 'ana'), beto: cloneFor(work, 'beto') };
+    const repos = { ana: real(cloneFor(work, 'ana')), beto: real(cloneFor(work, 'beto')) };
+    // The room is named after the `origin` remote, and the dashboard shows it:
+    // a local path there would put the machine's user name on screen. Each
+    // clone gets a neutral origin and pushes and fetches through `local`.
+    for (const repo of Object.values(repos)) {
+      git(repo, 'remote', 'rename', 'origin', 'local');
+      git(repo, 'remote', 'add', 'origin', 'https://github.com/equipo-hackaton/app.git');
+    }
     const created = runCli(
       cli,
       [
@@ -256,8 +312,8 @@ async function main(): Promise<void> {
     if (!code) throw new Error(`init failed: ${created.stderr}`);
     git(repos.ana, 'add', '.pacto', '.mcp.json', '.claude');
     git(repos.ana, 'commit', '-q', '-m', 'join Pacto');
-    git(repos.ana, 'push', '-q', 'origin', 'main');
-    git(repos.beto, 'pull', '-q', '--ff-only');
+    git(repos.ana, 'push', '-q', 'local', 'main');
+    git(repos.beto, 'pull', '-q', '--ff-only', 'local', 'main');
     const joined = runCli(
       cli,
       ['init', '--join', code, '--name', 'Beto', '--command', cli.command, '--yes'],
@@ -269,7 +325,7 @@ async function main(): Promise<void> {
     const beto = memberCredential(homes.beto);
     const anaApi = new PactoClient({ baseUrl: server.url, token: ana.token });
     const betoApi = new PactoClient({ baseUrl: server.url, token: beto.token });
-    await betoApi.call('createContract', {
+    const { contract } = await betoApi.call('createContract', {
       body: {
         name: 'users-api',
         kind: 'typescript',
@@ -287,6 +343,13 @@ async function main(): Promise<void> {
       `Servidor ${server.url} · room lista · contrato users-api v1 (Beto dueño, Ana consumidora)`,
     );
 
+    // Ana's dashboard, recorded for the README GIF. Pixels cannot be
+    // sanitized afterwards, so what the dashboard shows is checked first.
+    assertPublishable({ 'room state': JSON.stringify(await anaApi.call('state')) });
+    const rec = await DashboardRecorder.open(server.url, ana.token, '/agents');
+    await rec.snap(2500);
+    rec.start(1500);
+
     log('Fase 1: las dos sesiones de Claude Code en paralelo…');
     const [a1, b1] = await Promise.all([
       runClaude(bin, 'ana', 1, repos.ana, homes.ana, PROMPTS.ana1, null),
@@ -296,19 +359,33 @@ async function main(): Promise<void> {
       `  Ana: ${a1.exitCode} en ${(a1.ms / 1000).toFixed(0)} s · Beto: ${b1.exitCode} en ${(b1.ms / 1000).toFixed(0)} s`,
     );
 
-    log('Fase 2: Ana revisa sus pendientes como humana (lo que haría en el dashboard)…');
-    const decisions: string[] = [];
-    const snap = await anaApi.call('state');
-    for (const p of snap.proposals.filter(
-      (x) => x.status === 'pending' && x.requiredApprovers.includes(ana.memberId),
-    )) {
-      await anaApi.call('reviewProposal', {
-        params: { id: p.id },
-        body: { decision: 'approve', comment: 'Ok, adapto el front.' },
-      });
-      decisions.push(`aprobó la propuesta ${p.id}: ${p.summary}`);
+    rec.stop();
+    const afterPhase1 = await anaApi.call('state');
+    if (afterPhase1.alerts.some((a) => a.status === 'open')) {
+      await rec.show('/alerts');
+      await rec.snap(3000);
     }
-    for (const r of snap.taskChangeRequests.filter(
+
+    log('Fase 2: Ana revisa sus pendientes como humana, en el dashboard…');
+    const decisions: string[] = [];
+    const pending = afterPhase1.proposals.filter(
+      (x) => x.status === 'pending' && x.requiredApprovers.includes(ana.memberId),
+    );
+    await rec.show('/approvals', 1000);
+    await rec.snap(3500);
+    for (const p of pending) {
+      const approve = rec.page.getByTestId('proposal-approve').first();
+      await rec.page.getByTestId('proposal-comment').first().fill('Ok, adapto el front.');
+      await rec.snap(1500);
+      await approve.click();
+      await waitFor(
+        async () =>
+          (await anaApi.call('state')).proposals.find((x) => x.id === p.id)?.status !== 'pending',
+        10_000,
+      );
+      decisions.push(`aprobó en el dashboard la propuesta ${p.id}: ${p.summary}`);
+    }
+    for (const r of afterPhase1.taskChangeRequests.filter(
       (x) => x.status === 'pending' && x.approverMemberId === ana.memberId,
     )) {
       await anaApi.call('decideTaskChange', {
@@ -319,12 +396,25 @@ async function main(): Promise<void> {
     }
     if (decisions.length === 0) decisions.push('no había nada pendiente de su aprobación');
     decisions.forEach((d) => log(`  Ana ${d}`));
+    await rec.show(`/contracts/${contract.id}`, 1000);
+    await rec.snap(4000);
 
+    await rec.show('/agents');
+    rec.start(1500);
     log('Fase 3: cada sesión retoma con un seguimiento…');
     const [b2, a2] = await Promise.all([
       runClaude(bin, 'beto', 2, repos.beto, homes.beto, PROMPTS.beto2, b1.sessionId),
       runClaude(bin, 'ana', 2, repos.ana, homes.ana, PROMPTS.ana2, a1.sessionId),
     ]);
+
+    rec.stop();
+    await rec.show('/messages', 1000);
+    await rec.snap(4000);
+    await rec.show('/tasks', 1000);
+    await rec.snap(3000);
+    const gif = rec.writeGif(join(ROOT, 'docs', 'media', 'demo.gif'));
+    await rec.close();
+    log(`  GIF: ${gif.frames} cuadros, ${(gif.bytes / 1e6).toFixed(1)} MB`);
 
     await Promise.all(daemons.map((d) => d.stop()));
 
@@ -335,9 +425,9 @@ async function main(): Promise<void> {
       const st = git(repo, 'status', '--porcelain');
       if (st.trim()) git(repo, 'commit', '-q', '-m', `${who}: trabajo de su agente`);
     }
-    git(repos.ana, 'push', '-q', 'origin', 'main');
-    git(repos.beto, 'fetch', '-q', 'origin');
-    const merge = spawnSync('git', ['merge', '--no-edit', 'origin/main'], {
+    git(repos.ana, 'push', '-q', 'local', 'main');
+    git(repos.beto, 'fetch', '-q', 'local');
+    const merge = spawnSync('git', ['merge', '--no-edit', 'local/main'], {
       cwd: repos.beto,
       encoding: 'utf8',
     });
@@ -353,15 +443,13 @@ async function main(): Promise<void> {
     }
 
     const runs = [a1, b1, a2, b2];
-    for (const r of runs) {
-      writeFileSync(
-        join(outDir, `${r.who}-fase${r.phase}.jsonl`),
-        `${r.lines.map(clean).join('\n')}\n`,
-      );
-    }
-    writeFileSync(join(outDir, 'events.json'), `${clean(JSON.stringify(events, null, 2))}\n`);
-    writeFileSync(join(outDir, 'ana.diff'), clean(diffs.ana));
-    writeFileSync(join(outDir, 'beto.diff'), clean(diffs.beto));
+    const files: Record<string, string> = {
+      'events.json': `${clean(JSON.stringify(events, null, 2))}\n`,
+      'ana.diff': clean(diffs.ana),
+      'beto.diff': clean(diffs.beto),
+    };
+    for (const r of runs)
+      files[`${r.who}-fase${r.phase}.jsonl`] = `${r.lines.map(clean).join('\n')}\n`;
     const summary = {
       date: new Date().toISOString(),
       claudeCode: spawnSync(bin, ['--version'], { encoding: 'utf8' }).stdout.trim(),
@@ -378,6 +466,7 @@ async function main(): Promise<void> {
         finalMessage: r.result ? clean(r.result) : null,
       })),
       humanDecisions: decisions,
+      gif: { file: 'docs/media/demo.gif', frames: gif.frames, bytes: gif.bytes },
       events: events.reduce<Record<string, number>>(
         (acc, e) => ((acc[e.type] = (acc[e.type] ?? 0) + 1), acc),
         {},
@@ -385,7 +474,9 @@ async function main(): Promise<void> {
       git: { mergedCleanly: merged, mergeOutput: clean(`${merge.stdout}${merge.stderr}`.trim()) },
       build: build ? { ok: build.ok, errors: build.errors } : null,
     };
-    writeFileSync(join(outDir, 'summary.json'), `${clean(JSON.stringify(summary, null, 2))}\n`);
+    files['summary.json'] = `${clean(JSON.stringify(summary, null, 2))}\n`;
+    assertPublishable(files);
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(outDir, name), text);
     log(`\nGuardado en ${outDir}`);
     log(
       clean(

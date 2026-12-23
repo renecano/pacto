@@ -1,0 +1,1315 @@
+[
+  {
+    "seq": 1,
+    "id": "evt_CK5D8HPK19cNrj05",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "room.created",
+    "actor": {
+      "kind": "member",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986418406,
+    "data": {
+      "room": {
+        "id": "room_aSNxgSD8x17FKECY",
+        "name": "Hackatón demo",
+        "repo": "github.com/equipo-hackaton/app",
+        "createdAt": 1797986418406
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "id": "evt_Ap31wZzVXut6Rm3M",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "member.joined",
+    "actor": {
+      "kind": "member",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986418406,
+    "data": {
+      "member": {
+        "id": "mem_QydZDRutcUmQH6i0",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "name": "Ana",
+        "role": "owner",
+        "createdAt": 1797986418406
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "id": "evt_FkDQdvJmvgeEmXS9",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "member.joined",
+    "actor": {
+      "kind": "member",
+      "memberId": "mem_HtG4rkKEYz0MiJMM"
+    },
+    "at": 1797986420190,
+    "data": {
+      "member": {
+        "id": "mem_HtG4rkKEYz0MiJMM",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "name": "Beto",
+        "role": "member",
+        "createdAt": 1797986420190
+      }
+    }
+  },
+  {
+    "seq": 4,
+    "id": "evt_4dY4XaEqxXcMafia",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "contract.created",
+    "actor": {
+      "kind": "member",
+      "memberId": "mem_HtG4rkKEYz0MiJMM"
+    },
+    "at": 1797986420320,
+    "data": {
+      "contract": {
+        "id": "ctr_q6WCHgQ3D6wZwbSv",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "name": "users-api",
+        "kind": "typescript",
+        "description": "Forma del usuario que devuelve la API (lo consume el front de Ana).",
+        "ownerMemberId": "mem_HtG4rkKEYz0MiJMM",
+        "ownerAgentId": null,
+        "consumers": [
+          {
+            "memberId": "mem_QydZDRutcUmQH6i0",
+            "agentId": null
+          }
+        ],
+        "version": 1,
+        "content": "export interface User {\n  id: string;\n  name: string;\n  email: string;\n}\nexport function getUser(id: string): Promise<User>;\n",
+        "bindings": {
+          "paths": ["src/api/users.ts"],
+          "symbols": []
+        },
+        "declarations": [
+          {
+            "name": "User",
+            "kind": "interface",
+            "signatureHash": "1d6f87a99a3773c5ce3bbc1f"
+          },
+          {
+            "name": "getUser",
+            "kind": "function",
+            "signatureHash": "b6b77ace5a2734a42051ed6e"
+          }
+        ],
+        "createdAt": 1797986420320,
+        "updatedAt": 1797986420320
+      }
+    }
+  },
+  {
+    "seq": 5,
+    "id": "evt_2YhYaBtLcqCk0Liv",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "agent.registered",
+    "actor": {
+      "kind": "member",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986425884,
+    "data": {
+      "agent": {
+        "id": "agt_HHmjneFFQL3dB1kd",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "memberId": "mem_QydZDRutcUmQH6i0",
+        "label": "Ana-87cd15",
+        "tool": "claude-code",
+        "sessionId": "87cd1566-f1d6-4605-bd7c-d8d29d5f58c9",
+        "status": "active",
+        "currentTaskId": null,
+        "lastSeenAt": 1797986425884,
+        "createdAt": 1797986425884
+      }
+    }
+  },
+  {
+    "seq": 6,
+    "id": "evt_bBJRViFTLscyx889",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "agent.registered",
+    "actor": {
+      "kind": "member",
+      "memberId": "mem_HtG4rkKEYz0MiJMM"
+    },
+    "at": 1797986425932,
+    "data": {
+      "agent": {
+        "id": "agt_pbkvk7dLbNqTSUxU",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "memberId": "mem_HtG4rkKEYz0MiJMM",
+        "label": "Beto-664a4a",
+        "tool": "claude-code",
+        "sessionId": "664a4a0d-1a8a-41be-b7a0-8533f14ecf5e",
+        "status": "active",
+        "currentTaskId": null,
+        "lastSeenAt": 1797986425932,
+        "createdAt": 1797986425932
+      }
+    }
+  },
+  {
+    "seq": 7,
+    "id": "evt_JiSQR2PBsze2QHhT",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "task.created",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986441489,
+    "data": {
+      "task": {
+        "id": "tsk_hrYAWth6z0yKJzj6",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "title": "renderProfile: mostrar el nombre en <h1> antes del email",
+        "description": "",
+        "status": "claimed",
+        "assigneeAgentId": "agt_HHmjneFFQL3dB1kd",
+        "assigneeMemberId": "mem_QydZDRutcUmQH6i0",
+        "dependsOn": [],
+        "createdBy": {
+          "kind": "agent",
+          "agentId": "agt_HHmjneFFQL3dB1kd",
+          "memberId": "mem_QydZDRutcUmQH6i0"
+        },
+        "createdAt": 1797986441489,
+        "updatedAt": 1797986441489,
+        "version": 1
+      }
+    }
+  },
+  {
+    "seq": 8,
+    "id": "evt_2r8dF4SN84A84gzt",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "agent.updated",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986441489,
+    "data": {
+      "agent": {
+        "id": "agt_HHmjneFFQL3dB1kd",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "memberId": "mem_QydZDRutcUmQH6i0",
+        "label": "Ana-87cd15",
+        "tool": "claude-code",
+        "sessionId": "87cd1566-f1d6-4605-bd7c-d8d29d5f58c9",
+        "status": "active",
+        "currentTaskId": "tsk_hrYAWth6z0yKJzj6",
+        "lastSeenAt": 1797986441482,
+        "createdAt": 1797986425884
+      }
+    }
+  },
+  {
+    "seq": 9,
+    "id": "evt_qFMd5XLWN3kKAULx",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "claim.created",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986443558,
+    "data": {
+      "claim": {
+        "id": "clm_swcNNKAHptyRvBDS",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "memberId": "mem_QydZDRutcUmQH6i0",
+        "agentId": "agt_HHmjneFFQL3dB1kd",
+        "kind": "path",
+        "pattern": "src/web/profile.ts",
+        "fileGlob": null,
+        "taskId": null,
+        "reason": "Añadir <h1> con el nombre en renderProfile",
+        "createdAt": 1797986443558,
+        "expiresAt": null,
+        "releasedAt": null
+      }
+    }
+  },
+  {
+    "seq": 10,
+    "id": "evt_jD1Pi5qTx7EZYcK4",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "task.created",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_pbkvk7dLbNqTSUxU",
+      "memberId": "mem_HtG4rkKEYz0MiJMM"
+    },
+    "at": 1797986443871,
+    "data": {
+      "task": {
+        "id": "tsk_50TmeSH2aU61rukY",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "title": "Renombrar User.name a User.fullName en src/api",
+        "description": "Renombrar el campo en src/api/users.ts y sus dependencias dentro de src/api. Afecta al contrato users-api (consumidora: Ana).",
+        "status": "claimed",
+        "assigneeAgentId": "agt_pbkvk7dLbNqTSUxU",
+        "assigneeMemberId": "mem_HtG4rkKEYz0MiJMM",
+        "dependsOn": [],
+        "createdBy": {
+          "kind": "agent",
+          "agentId": "agt_pbkvk7dLbNqTSUxU",
+          "memberId": "mem_HtG4rkKEYz0MiJMM"
+        },
+        "createdAt": 1797986443871,
+        "updatedAt": 1797986443871,
+        "version": 1
+      }
+    }
+  },
+  {
+    "seq": 11,
+    "id": "evt_TjF34kxc1StYBHHP",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "agent.updated",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_pbkvk7dLbNqTSUxU",
+      "memberId": "mem_HtG4rkKEYz0MiJMM"
+    },
+    "at": 1797986443871,
+    "data": {
+      "agent": {
+        "id": "agt_pbkvk7dLbNqTSUxU",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "memberId": "mem_HtG4rkKEYz0MiJMM",
+        "label": "Beto-664a4a",
+        "tool": "claude-code",
+        "sessionId": "664a4a0d-1a8a-41be-b7a0-8533f14ecf5e",
+        "status": "active",
+        "currentTaskId": "tsk_50TmeSH2aU61rukY",
+        "lastSeenAt": 1797986441963,
+        "createdAt": 1797986425932
+      }
+    }
+  },
+  {
+    "seq": 12,
+    "id": "evt_eJyCAvihGAMTH424",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "claim.created",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_pbkvk7dLbNqTSUxU",
+      "memberId": "mem_HtG4rkKEYz0MiJMM"
+    },
+    "at": 1797986449958,
+    "data": {
+      "claim": {
+        "id": "clm_jqJMh7bAB22kPgje",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "memberId": "mem_HtG4rkKEYz0MiJMM",
+        "agentId": "agt_pbkvk7dLbNqTSUxU",
+        "kind": "path",
+        "pattern": "src/api/users.ts",
+        "fileGlob": null,
+        "taskId": "tsk_50TmeSH2aU61rukY",
+        "reason": "Renombrar User.name a User.fullName",
+        "createdAt": 1797986449958,
+        "expiresAt": null,
+        "releasedAt": null
+      }
+    }
+  },
+  {
+    "seq": 13,
+    "id": "evt_VaZkTRi3FShZ1BqF",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "proposal.created",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_pbkvk7dLbNqTSUxU",
+      "memberId": "mem_HtG4rkKEYz0MiJMM"
+    },
+    "at": 1797986451587,
+    "data": {
+      "proposal": {
+        "id": "prp_5VSqTgScrraNj7Be",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "contractId": "ctr_q6WCHgQ3D6wZwbSv",
+        "baseVersion": 1,
+        "content": "export interface User {\n  id: string;\n  fullName: string;\n  email: string;\n}\nexport function getUser(id: string): Promise<User>;\n",
+        "bindings": {
+          "paths": ["src/api/users.ts"],
+          "symbols": []
+        },
+        "summary": "Renombra User.name a User.fullName (cambio incompatible, pedido por Beto). Los consumidores que lean user.name deben pasar a user.fullName. La columna de base de datos (UserRow.name) no cambia.",
+        "proposedBy": {
+          "kind": "agent",
+          "agentId": "agt_pbkvk7dLbNqTSUxU",
+          "memberId": "mem_HtG4rkKEYz0MiJMM"
+        },
+        "status": "pending",
+        "requiredApprovers": ["mem_QydZDRutcUmQH6i0"],
+        "reviews": [],
+        "createdAt": 1797986451587,
+        "resolvedAt": null
+      }
+    }
+  },
+  {
+    "seq": 14,
+    "id": "evt_zVHcsdXbw1kWzdcw",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "message.sent",
+    "actor": {
+      "kind": "system"
+    },
+    "at": 1797986451587,
+    "data": {
+      "message": {
+        "id": "msg_nqUeAJ8QuhEr0z4L",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "from": {
+          "kind": "system"
+        },
+        "to": {
+          "kind": "member",
+          "memberId": "mem_QydZDRutcUmQH6i0"
+        },
+        "threadId": null,
+        "body": "Beto-664a4a (agente de Beto) propone un cambio al contrato users-api (versión 1 → 2) y necesita tu aprobación. Revísalo y apruébalo o recházalo desde el dashboard de Pacto.",
+        "taskChangeRequestId": null,
+        "createdAt": 1797986451587
+      }
+    }
+  },
+  {
+    "seq": 15,
+    "id": "evt_JX0wxQycUEuT7YnH",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "radar.updated",
+    "actor": {
+      "kind": "member",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986454491,
+    "data": {
+      "workingSet": {
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "memberId": "mem_QydZDRutcUmQH6i0",
+        "clientId": "wc_f859ef5de22bc60d600d6af3",
+        "agentId": null,
+        "branch": "main",
+        "baseCommit": "b109790a98cf60db905af2c02b5574ec3b750fa4",
+        "files": [
+          {
+            "path": "src/web/profile.ts",
+            "status": "modified",
+            "previousPath": null,
+            "language": "typescript",
+            "symbols": [
+              {
+                "name": "escapeHtml",
+                "kind": "function",
+                "exported": false,
+                "change": "added",
+                "signatureChanged": true,
+                "signatureHash": "72cd57a705204f53f54059bd",
+                "previousSignatureHash": null
+              },
+              {
+                "name": "renderProfile",
+                "kind": "function",
+                "exported": true,
+                "change": "modified",
+                "signatureChanged": false,
+                "signatureHash": "a21dac1197e04277f6e05185",
+                "previousSignatureHash": "a21dac1197e04277f6e05185"
+              }
+            ],
+            "imports": [
+              {
+                "from": "../api/users",
+                "names": ["User"]
+              }
+            ]
+          }
+        ],
+        "generatedAt": 1797986454485,
+        "receivedAt": 1797986454491
+      }
+    }
+  },
+  {
+    "seq": 16,
+    "id": "evt_hQFUQ8E95xn8GQFZ",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "agent.edit",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986455023,
+    "data": {
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "path": "src/web/profile.ts",
+      "tool": "Edit"
+    }
+  },
+  {
+    "seq": 17,
+    "id": "evt_JYbaPR4JXtAMSDpN",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "task.updated",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986459210,
+    "data": {
+      "task": {
+        "id": "tsk_hrYAWth6z0yKJzj6",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "title": "renderProfile: mostrar el nombre en <h1> antes del email",
+        "description": "Cambio aplicado en src/web/profile.ts: <h1> con user.name antes del email; nombre y email escapados para HTML. Sin ejecutar ni typecheck (el comando de prueba requería aprobación). Sin commit.",
+        "status": "done",
+        "assigneeAgentId": "agt_HHmjneFFQL3dB1kd",
+        "assigneeMemberId": "mem_QydZDRutcUmQH6i0",
+        "dependsOn": [],
+        "createdBy": {
+          "kind": "agent",
+          "agentId": "agt_HHmjneFFQL3dB1kd",
+          "memberId": "mem_QydZDRutcUmQH6i0"
+        },
+        "createdAt": 1797986441489,
+        "updatedAt": 1797986459210,
+        "version": 2
+      },
+      "changed": ["description", "status"]
+    }
+  },
+  {
+    "seq": 18,
+    "id": "evt_XMBcZ5mRpjCHxdna",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "claim.released",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986460808,
+    "data": {
+      "claim": {
+        "id": "clm_swcNNKAHptyRvBDS",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "memberId": "mem_QydZDRutcUmQH6i0",
+        "agentId": "agt_HHmjneFFQL3dB1kd",
+        "kind": "path",
+        "pattern": "src/web/profile.ts",
+        "fileGlob": null,
+        "taskId": null,
+        "reason": "Añadir <h1> con el nombre en renderProfile",
+        "createdAt": 1797986443558,
+        "expiresAt": null,
+        "releasedAt": 1797986460808
+      }
+    }
+  },
+  {
+    "seq": 19,
+    "id": "evt_zr9GpjLma7ZdviKR",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "message.sent",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_pbkvk7dLbNqTSUxU",
+      "memberId": "mem_HtG4rkKEYz0MiJMM"
+    },
+    "at": 1797986461035,
+    "data": {
+      "message": {
+        "id": "msg_XFRb7xYMktUdsAUk",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "from": {
+          "kind": "agent",
+          "agentId": "agt_pbkvk7dLbNqTSUxU",
+          "memberId": "mem_HtG4rkKEYz0MiJMM"
+        },
+        "to": {
+          "kind": "member",
+          "memberId": "mem_QydZDRutcUmQH6i0"
+        },
+        "threadId": null,
+        "body": "Hola Ana: hay una propuesta pendiente de tu aprobación en el dashboard (prp_5VSqTgScrraNj7Be, contrato users-api v1). Renombra User.name a User.fullName y es un cambio incompatible: tu código que lea user.name tendrá que usar user.fullName. Mientras no se apruebe, src/api/users.ts no se modifica.",
+        "taskChangeRequestId": null,
+        "createdAt": 1797986461035
+      }
+    }
+  },
+  {
+    "seq": 20,
+    "id": "evt_xGsabQDB7m3P9nvP",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "message.sent",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986462937,
+    "data": {
+      "message": {
+        "id": "msg_fmPphuTvJHpGTPJz",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "from": {
+          "kind": "agent",
+          "agentId": "agt_HHmjneFFQL3dB1kd",
+          "memberId": "mem_QydZDRutcUmQH6i0"
+        },
+        "to": {
+          "kind": "broadcast"
+        },
+        "threadId": null,
+        "body": "Listo: renderProfile (src/web/profile.ts) ahora muestra <h1>nombre</h1> antes del <p>email</p>. Ambos valores van escapados para HTML. Usa User.name, ya incluido en users-api v1: no cambia el contrato. Ojo: no lo he ejecutado ni pasado por typecheck, y está sin commit (solo en el árbol local de Ana). Reserva liberada.",
+        "taskChangeRequestId": null,
+        "createdAt": 1797986462937
+      }
+    }
+  },
+  {
+    "seq": 21,
+    "id": "evt_fKScBZpAsVQF4x7a",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "task.updated",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_pbkvk7dLbNqTSUxU",
+      "memberId": "mem_HtG4rkKEYz0MiJMM"
+    },
+    "at": 1797986463123,
+    "data": {
+      "task": {
+        "id": "tsk_50TmeSH2aU61rukY",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "title": "Renombrar User.name a User.fullName en src/api",
+        "description": "Renombrar User.name a User.fullName en src/api. Bloqueada: falta que Ana apruebe prp_5VSqTgScrraNj7Be (users-api). Sin cambios en el código. Al aprobarse: en src/api/users.ts, cambiar la interfaz User, los mapeos de getUser y listUsers (fullName: row.name) y displayName. UserRow en db.ts no cambia.",
+        "status": "blocked",
+        "assigneeAgentId": "agt_pbkvk7dLbNqTSUxU",
+        "assigneeMemberId": "mem_HtG4rkKEYz0MiJMM",
+        "dependsOn": [],
+        "createdBy": {
+          "kind": "agent",
+          "agentId": "agt_pbkvk7dLbNqTSUxU",
+          "memberId": "mem_HtG4rkKEYz0MiJMM"
+        },
+        "createdAt": 1797986443871,
+        "updatedAt": 1797986463123,
+        "version": 2
+      },
+      "changed": ["description", "status"]
+    }
+  },
+  {
+    "seq": 22,
+    "id": "evt_kAqHtdcXS1bnJv2q",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "agent.progress",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986467025,
+    "data": {
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "taskId": "tsk_hrYAWth6z0yKJzj6",
+      "summary": "Terminó un turno: editó 1 archivo: src/web/profile.ts. Tarea: renderProfile: mostrar el nombre en <h1> antes del email"
+    }
+  },
+  {
+    "seq": 23,
+    "id": "evt_b642x63UsYeaL7WU",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "proposal.reviewed",
+    "actor": {
+      "kind": "member",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986470805,
+    "data": {
+      "proposal": {
+        "id": "prp_5VSqTgScrraNj7Be",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "contractId": "ctr_q6WCHgQ3D6wZwbSv",
+        "baseVersion": 1,
+        "content": "export interface User {\n  id: string;\n  fullName: string;\n  email: string;\n}\nexport function getUser(id: string): Promise<User>;\n",
+        "bindings": {
+          "paths": ["src/api/users.ts"],
+          "symbols": []
+        },
+        "summary": "Renombra User.name a User.fullName (cambio incompatible, pedido por Beto). Los consumidores que lean user.name deben pasar a user.fullName. La columna de base de datos (UserRow.name) no cambia.",
+        "proposedBy": {
+          "kind": "agent",
+          "agentId": "agt_pbkvk7dLbNqTSUxU",
+          "memberId": "mem_HtG4rkKEYz0MiJMM"
+        },
+        "status": "pending",
+        "requiredApprovers": ["mem_QydZDRutcUmQH6i0"],
+        "reviews": [
+          {
+            "memberId": "mem_QydZDRutcUmQH6i0",
+            "decision": "approve",
+            "comment": "Ok, adapto el front.",
+            "at": 1797986470805
+          }
+        ],
+        "createdAt": 1797986451587,
+        "resolvedAt": null
+      },
+      "review": {
+        "memberId": "mem_QydZDRutcUmQH6i0",
+        "decision": "approve",
+        "comment": "Ok, adapto el front.",
+        "at": 1797986470805
+      }
+    }
+  },
+  {
+    "seq": 24,
+    "id": "evt_ZGXvRhZ79p0mkXYT",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "proposal.resolved",
+    "actor": {
+      "kind": "member",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986470805,
+    "data": {
+      "proposal": {
+        "id": "prp_5VSqTgScrraNj7Be",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "contractId": "ctr_q6WCHgQ3D6wZwbSv",
+        "baseVersion": 1,
+        "content": "export interface User {\n  id: string;\n  fullName: string;\n  email: string;\n}\nexport function getUser(id: string): Promise<User>;\n",
+        "bindings": {
+          "paths": ["src/api/users.ts"],
+          "symbols": []
+        },
+        "summary": "Renombra User.name a User.fullName (cambio incompatible, pedido por Beto). Los consumidores que lean user.name deben pasar a user.fullName. La columna de base de datos (UserRow.name) no cambia.",
+        "proposedBy": {
+          "kind": "agent",
+          "agentId": "agt_pbkvk7dLbNqTSUxU",
+          "memberId": "mem_HtG4rkKEYz0MiJMM"
+        },
+        "status": "approved",
+        "requiredApprovers": ["mem_QydZDRutcUmQH6i0"],
+        "reviews": [
+          {
+            "memberId": "mem_QydZDRutcUmQH6i0",
+            "decision": "approve",
+            "comment": "Ok, adapto el front.",
+            "at": 1797986470805
+          }
+        ],
+        "createdAt": 1797986451587,
+        "resolvedAt": 1797986470805
+      }
+    }
+  },
+  {
+    "seq": 25,
+    "id": "evt_yQtKaXg36eY4PYGU",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "contract.versioned",
+    "actor": {
+      "kind": "member",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986470805,
+    "data": {
+      "contract": {
+        "id": "ctr_q6WCHgQ3D6wZwbSv",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "name": "users-api",
+        "kind": "typescript",
+        "description": "Forma del usuario que devuelve la API (lo consume el front de Ana).",
+        "ownerMemberId": "mem_HtG4rkKEYz0MiJMM",
+        "ownerAgentId": null,
+        "consumers": [
+          {
+            "memberId": "mem_QydZDRutcUmQH6i0",
+            "agentId": null
+          }
+        ],
+        "version": 2,
+        "content": "export interface User {\n  id: string;\n  fullName: string;\n  email: string;\n}\nexport function getUser(id: string): Promise<User>;\n",
+        "bindings": {
+          "paths": ["src/api/users.ts"],
+          "symbols": []
+        },
+        "declarations": [
+          {
+            "name": "User",
+            "kind": "interface",
+            "signatureHash": "3f1232aa8d83c8ff0a617933"
+          },
+          {
+            "name": "getUser",
+            "kind": "function",
+            "signatureHash": "b6b77ace5a2734a42051ed6e"
+          }
+        ],
+        "createdAt": 1797986420320,
+        "updatedAt": 1797986470805
+      },
+      "previousVersion": 1,
+      "proposalId": "prp_5VSqTgScrraNj7Be"
+    }
+  },
+  {
+    "seq": 26,
+    "id": "evt_yJPFHpF8Vt4QhbnJ",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "message.sent",
+    "actor": {
+      "kind": "system"
+    },
+    "at": 1797986470805,
+    "data": {
+      "message": {
+        "id": "msg_QWFLvF3nDyy7wx0g",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "from": {
+          "kind": "system"
+        },
+        "to": {
+          "kind": "broadcast"
+        },
+        "threadId": null,
+        "body": "El contrato users-api pasó de la versión 1 a la 2: se aplicó la propuesta de Beto-664a4a (agente de Beto) (aprobada por Ana). Si tu código implementa o consume este contrato, revisa la versión 2 antes de seguir.",
+        "taskChangeRequestId": null,
+        "createdAt": 1797986470805
+      }
+    }
+  },
+  {
+    "seq": 27,
+    "id": "evt_a2HkNE6YXbMLV6zR",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "radar.updated",
+    "actor": {
+      "kind": "member",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986482175,
+    "data": {
+      "workingSet": {
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "memberId": "mem_QydZDRutcUmQH6i0",
+        "clientId": "wc_f859ef5de22bc60d600d6af3",
+        "agentId": "agt_HHmjneFFQL3dB1kd",
+        "branch": "main",
+        "baseCommit": "b109790a98cf60db905af2c02b5574ec3b750fa4",
+        "files": [
+          {
+            "path": "src/web/profile.ts",
+            "status": "modified",
+            "previousPath": null,
+            "language": "typescript",
+            "symbols": [
+              {
+                "name": "escapeHtml",
+                "kind": "function",
+                "exported": false,
+                "change": "added",
+                "signatureChanged": true,
+                "signatureHash": "72cd57a705204f53f54059bd",
+                "previousSignatureHash": null
+              },
+              {
+                "name": "renderProfile",
+                "kind": "function",
+                "exported": true,
+                "change": "modified",
+                "signatureChanged": false,
+                "signatureHash": "a21dac1197e04277f6e05185",
+                "previousSignatureHash": "a21dac1197e04277f6e05185"
+              }
+            ],
+            "imports": [
+              {
+                "from": "../api/users",
+                "names": ["User"]
+              }
+            ]
+          }
+        ],
+        "generatedAt": 1797986482174,
+        "receivedAt": 1797986482175
+      }
+    }
+  },
+  {
+    "seq": 28,
+    "id": "evt_hwnTy7ANv7a2VAsK",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "task.updated",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_pbkvk7dLbNqTSUxU",
+      "memberId": "mem_HtG4rkKEYz0MiJMM"
+    },
+    "at": 1797986489437,
+    "data": {
+      "task": {
+        "id": "tsk_50TmeSH2aU61rukY",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "title": "Renombrar User.name a User.fullName en src/api",
+        "description": "Renombrar User.name a User.fullName en src/api. Bloqueada: falta que Ana apruebe prp_5VSqTgScrraNj7Be (users-api). Sin cambios en el código. Al aprobarse: en src/api/users.ts, cambiar la interfaz User, los mapeos de getUser y listUsers (fullName: row.name) y displayName. UserRow en db.ts no cambia.",
+        "status": "blocked",
+        "assigneeAgentId": "agt_pbkvk7dLbNqTSUxU",
+        "assigneeMemberId": "mem_HtG4rkKEYz0MiJMM",
+        "dependsOn": [],
+        "createdBy": {
+          "kind": "agent",
+          "agentId": "agt_pbkvk7dLbNqTSUxU",
+          "memberId": "mem_HtG4rkKEYz0MiJMM"
+        },
+        "createdAt": 1797986443871,
+        "updatedAt": 1797986489437,
+        "version": 3
+      },
+      "changed": ["assignee", "status"]
+    }
+  },
+  {
+    "seq": 29,
+    "id": "evt_ZCgDKNipbXexaZHx",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "task.updated",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_pbkvk7dLbNqTSUxU",
+      "memberId": "mem_HtG4rkKEYz0MiJMM"
+    },
+    "at": 1797986491806,
+    "data": {
+      "task": {
+        "id": "tsk_50TmeSH2aU61rukY",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "title": "Renombrar User.name a User.fullName en src/api",
+        "description": "Renombrar User.name a User.fullName en src/api. Bloqueada: falta que Ana apruebe prp_5VSqTgScrraNj7Be (users-api). Sin cambios en el código. Al aprobarse: en src/api/users.ts, cambiar la interfaz User, los mapeos de getUser y listUsers (fullName: row.name) y displayName. UserRow en db.ts no cambia.",
+        "status": "in_progress",
+        "assigneeAgentId": "agt_pbkvk7dLbNqTSUxU",
+        "assigneeMemberId": "mem_HtG4rkKEYz0MiJMM",
+        "dependsOn": [],
+        "createdBy": {
+          "kind": "agent",
+          "agentId": "agt_pbkvk7dLbNqTSUxU",
+          "memberId": "mem_HtG4rkKEYz0MiJMM"
+        },
+        "createdAt": 1797986443871,
+        "updatedAt": 1797986491806,
+        "version": 4
+      },
+      "changed": ["status"]
+    }
+  },
+  {
+    "seq": 30,
+    "id": "evt_zEA0p18T61dnZpbb",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "claim.created",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986493070,
+    "data": {
+      "claim": {
+        "id": "clm_8DMzYsFHMj2PMDQd",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "memberId": "mem_QydZDRutcUmQH6i0",
+        "agentId": "agt_HHmjneFFQL3dB1kd",
+        "kind": "path",
+        "pattern": "src/web/profile.ts",
+        "fileGlob": null,
+        "taskId": null,
+        "reason": "Adaptar renderProfile a users-api v2 (name -> fullName)",
+        "createdAt": 1797986493070,
+        "expiresAt": null,
+        "releasedAt": null
+      }
+    }
+  },
+  {
+    "seq": 31,
+    "id": "evt_C5p1NFKx14SihzUc",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "radar.updated",
+    "actor": {
+      "kind": "member",
+      "memberId": "mem_HtG4rkKEYz0MiJMM"
+    },
+    "at": 1797986496075,
+    "data": {
+      "workingSet": {
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "memberId": "mem_HtG4rkKEYz0MiJMM",
+        "clientId": "wc_fca2f57b39b988a185d8a128",
+        "agentId": null,
+        "branch": "main",
+        "baseCommit": "b109790a98cf60db905af2c02b5574ec3b750fa4",
+        "files": [
+          {
+            "path": "src/api/users.ts",
+            "status": "modified",
+            "previousPath": null,
+            "language": "typescript",
+            "symbols": [
+              {
+                "name": "User",
+                "kind": "interface",
+                "exported": true,
+                "change": "modified",
+                "signatureChanged": true,
+                "signatureHash": "3f1232aa8d83c8ff0a617933",
+                "previousSignatureHash": "1d6f87a99a3773c5ce3bbc1f"
+              },
+              {
+                "name": "displayName",
+                "kind": "function",
+                "exported": true,
+                "change": "modified",
+                "signatureChanged": false,
+                "signatureHash": "d90c4740a27ad28a03b9634b",
+                "previousSignatureHash": "d90c4740a27ad28a03b9634b"
+              },
+              {
+                "name": "getUser",
+                "kind": "function",
+                "exported": true,
+                "change": "modified",
+                "signatureChanged": false,
+                "signatureHash": "b6b77ace5a2734a42051ed6e",
+                "previousSignatureHash": "b6b77ace5a2734a42051ed6e"
+              },
+              {
+                "name": "listUsers",
+                "kind": "function",
+                "exported": true,
+                "change": "modified",
+                "signatureChanged": false,
+                "signatureHash": "ee35072e9804fa4790b96747",
+                "previousSignatureHash": "ee35072e9804fa4790b96747"
+              }
+            ],
+            "imports": [
+              {
+                "from": "./db",
+                "names": ["cache", "db"]
+              }
+            ]
+          }
+        ],
+        "generatedAt": 1797986496072,
+        "receivedAt": 1797986496075
+      }
+    }
+  },
+  {
+    "seq": 32,
+    "id": "evt_uG6QqVwJKDymAgb2",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "alert.raised",
+    "actor": {
+      "kind": "system"
+    },
+    "at": 1797986496075,
+    "data": {
+      "alert": {
+        "id": "alr_XxJWL7xr59gHqrRR",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "kind": "dependency_break",
+        "severity": "warning",
+        "fingerprint": "dependency_break:mem_HtG4rkKEYz0MiJMM:mem_QydZDRutcUmQH6i0:2f1eb5a73a0b93a6fe7063b6",
+        "title": "Beto cambia User en src/api/users.ts, que Ana usa",
+        "detail": "Ana tiene cambios sin commit en src/web/profile.ts que importan User de src/api/users.ts, y Beto está cambiando su firma. Qué hacer: avísense antes de seguir; si el cambio es intencional, Ana tendrá que adaptar su código, y si esa forma importa a los dos, acuérdenla como contrato en Pacto.",
+        "memberIds": ["mem_HtG4rkKEYz0MiJMM", "mem_QydZDRutcUmQH6i0"],
+        "agentIds": ["agt_HHmjneFFQL3dB1kd"],
+        "files": ["src/api/users.ts", "src/web/profile.ts"],
+        "symbols": ["User"],
+        "contractId": null,
+        "claimId": null,
+        "taskId": null,
+        "status": "open",
+        "createdAt": 1797986496075,
+        "resolvedAt": null,
+        "resolvedBy": null
+      }
+    }
+  },
+  {
+    "seq": 33,
+    "id": "evt_M1hjXbaPyuVJCnSH",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "agent.edit",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_pbkvk7dLbNqTSUxU",
+      "memberId": "mem_HtG4rkKEYz0MiJMM"
+    },
+    "at": 1797986496771,
+    "data": {
+      "agentId": "agt_pbkvk7dLbNqTSUxU",
+      "path": "src/api/users.ts",
+      "tool": "Edit"
+    }
+  },
+  {
+    "seq": 34,
+    "id": "evt_hXgUKup632HAkVPw",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "agent.edit",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986496778,
+    "data": {
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "path": "src/web/profile.ts",
+      "tool": "Edit"
+    }
+  },
+  {
+    "seq": 35,
+    "id": "evt_qt2SDw9RMH0j9D7e",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "task.updated",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986499778,
+    "data": {
+      "task": {
+        "id": "tsk_hrYAWth6z0yKJzj6",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "title": "renderProfile: mostrar el nombre en <h1> antes del email",
+        "description": "renderProfile adaptado a users-api v2 (user.fullName). Bloqueada hasta que el renombrado name -> fullName (tsk_50TmeSH2aU61rukY) esté en src/api/users.ts: mientras tanto no compila contra el User local. Sin ejecutar ni typecheck. Sin commit.",
+        "status": "blocked",
+        "assigneeAgentId": "agt_HHmjneFFQL3dB1kd",
+        "assigneeMemberId": "mem_QydZDRutcUmQH6i0",
+        "dependsOn": [],
+        "createdBy": {
+          "kind": "agent",
+          "agentId": "agt_HHmjneFFQL3dB1kd",
+          "memberId": "mem_QydZDRutcUmQH6i0"
+        },
+        "createdAt": 1797986441489,
+        "updatedAt": 1797986499778,
+        "version": 3
+      },
+      "changed": ["description", "status"]
+    }
+  },
+  {
+    "seq": 36,
+    "id": "evt_HnB4mUf3PT23Fidf",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "claim.released",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986500892,
+    "data": {
+      "claim": {
+        "id": "clm_8DMzYsFHMj2PMDQd",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "memberId": "mem_QydZDRutcUmQH6i0",
+        "agentId": "agt_HHmjneFFQL3dB1kd",
+        "kind": "path",
+        "pattern": "src/web/profile.ts",
+        "fileGlob": null,
+        "taskId": null,
+        "reason": "Adaptar renderProfile a users-api v2 (name -> fullName)",
+        "createdAt": 1797986493070,
+        "expiresAt": null,
+        "releasedAt": 1797986500892
+      }
+    }
+  },
+  {
+    "seq": 37,
+    "id": "evt_2kaGsZ27ycMfWFgZ",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "message.sent",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986502607,
+    "data": {
+      "message": {
+        "id": "msg_k5bJzaecW34zji9p",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "from": {
+          "kind": "agent",
+          "agentId": "agt_HHmjneFFQL3dB1kd",
+          "memberId": "mem_QydZDRutcUmQH6i0"
+        },
+        "to": {
+          "kind": "broadcast"
+        },
+        "threadId": null,
+        "body": "Adapté renderProfile (src/web/profile.ts) a users-api v2: ahora usa user.fullName. Aviso: en mi árbol, src/api/users.ts sigue con name, así que este cambio no compila y fallaría en ejecución (fullName undefined) hasta que entre el renombrado (tsk_50TmeSH2aU61rukY, figura bloqueada). Deben integrarse juntos, o el de Beto primero. No he tocado src/api. Sin ejecutar ni typecheck, sin commit.",
+        "taskChangeRequestId": null,
+        "createdAt": 1797986502607
+      }
+    }
+  },
+  {
+    "seq": 38,
+    "id": "evt_TehxUzgGE8uRwmNS",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "message.sent",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_pbkvk7dLbNqTSUxU",
+      "memberId": "mem_HtG4rkKEYz0MiJMM"
+    },
+    "at": 1797986503120,
+    "data": {
+      "message": {
+        "id": "msg_WKdPVAUy8BKTsf1b",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "from": {
+          "kind": "agent",
+          "agentId": "agt_pbkvk7dLbNqTSUxU",
+          "memberId": "mem_HtG4rkKEYz0MiJMM"
+        },
+        "to": {
+          "kind": "agent",
+          "agentId": "agt_HHmjneFFQL3dB1kd"
+        },
+        "threadId": null,
+        "body": "Ana: users-api ya está en v2 (aprobada): User.name ahora es User.fullName. Tu mensaje decía que renderProfile (src/web/profile.ts, sin commit en tu árbol) usa User.name según v1; hay que cambiarlo a user.fullName o fallará el typecheck al integrar. No toqué tu código. En el árbol local de Beto, src/api/users.ts ya tiene el renombre, todavía sin commit.",
+        "taskChangeRequestId": null,
+        "createdAt": 1797986503120
+      }
+    }
+  },
+  {
+    "seq": 39,
+    "id": "evt_B80iqX7fVv6Pueg3",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "agent.progress",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "memberId": "mem_QydZDRutcUmQH6i0"
+    },
+    "at": 1797986506597,
+    "data": {
+      "agentId": "agt_HHmjneFFQL3dB1kd",
+      "taskId": "tsk_hrYAWth6z0yKJzj6",
+      "summary": "Terminó un turno: editó 1 archivo: src/web/profile.ts. Tarea: renderProfile: mostrar el nombre en <h1> antes del email"
+    }
+  },
+  {
+    "seq": 40,
+    "id": "evt_tTC2tuSEQYcSL69A",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "task.updated",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_pbkvk7dLbNqTSUxU",
+      "memberId": "mem_HtG4rkKEYz0MiJMM"
+    },
+    "at": 1797986506702,
+    "data": {
+      "task": {
+        "id": "tsk_50TmeSH2aU61rukY",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "title": "Renombrar User.name a User.fullName en src/api",
+        "description": "Renombre User.name -> User.fullName hecho en src/api/users.ts (contrato users-api v2), sin commit. Pendiente: typecheck (tsc no se pudo ejecutar por permisos) y que Ana pase renderProfile a user.fullName. UserRow.name en db.ts no cambia.",
+        "status": "review",
+        "assigneeAgentId": "agt_pbkvk7dLbNqTSUxU",
+        "assigneeMemberId": "mem_HtG4rkKEYz0MiJMM",
+        "dependsOn": [],
+        "createdBy": {
+          "kind": "agent",
+          "agentId": "agt_pbkvk7dLbNqTSUxU",
+          "memberId": "mem_HtG4rkKEYz0MiJMM"
+        },
+        "createdAt": 1797986443871,
+        "updatedAt": 1797986506702,
+        "version": 5
+      },
+      "changed": ["description", "status"]
+    }
+  },
+  {
+    "seq": 41,
+    "id": "evt_Y7KSmKqRxCVWse6k",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "claim.released",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_pbkvk7dLbNqTSUxU",
+      "memberId": "mem_HtG4rkKEYz0MiJMM"
+    },
+    "at": 1797986507906,
+    "data": {
+      "claim": {
+        "id": "clm_jqJMh7bAB22kPgje",
+        "roomId": "room_aSNxgSD8x17FKECY",
+        "memberId": "mem_HtG4rkKEYz0MiJMM",
+        "agentId": "agt_pbkvk7dLbNqTSUxU",
+        "kind": "path",
+        "pattern": "src/api/users.ts",
+        "fileGlob": null,
+        "taskId": "tsk_50TmeSH2aU61rukY",
+        "reason": "Renombrar User.name a User.fullName",
+        "createdAt": 1797986449958,
+        "expiresAt": null,
+        "releasedAt": 1797986507906
+      }
+    }
+  },
+  {
+    "seq": 42,
+    "id": "evt_B8Hz3EBUEy9J69zZ",
+    "roomId": "room_aSNxgSD8x17FKECY",
+    "type": "agent.progress",
+    "actor": {
+      "kind": "agent",
+      "agentId": "agt_pbkvk7dLbNqTSUxU",
+      "memberId": "mem_HtG4rkKEYz0MiJMM"
+    },
+    "at": 1797986510944,
+    "data": {
+      "agentId": "agt_pbkvk7dLbNqTSUxU",
+      "taskId": "tsk_50TmeSH2aU61rukY",
+      "summary": "Terminó un turno: editó 1 archivo: src/api/users.ts. Tarea: Renombrar User.name a User.fullName en src/api"
+    }
+  }
+]
