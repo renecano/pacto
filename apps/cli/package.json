@@ -44,7 +44,7 @@
     "@modelcontextprotocol/sdk": "^1.32.3",
     "chokidar": "^6.0.1",
     "commander": "^15.1.0",
-    "diff": "^9.0.0",
+    "diff": "^10.0.1",
     "picomatch": "^4.0.7",
     "smol-toml": "^1.9.1",
     "web-tree-sitter": "0.27.3",
